@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1071.engine · Cues</title>
+<style>
+body{background:#090914;color:#eee8ff;font:16px monospace;margin:15vh auto;padding:1rem;max-width:32rem}
+button{background:#271e3e;color:inherit;font:inherit;border:1px solid #796997;padding:1rem}
+output{display:block;margin-top:2rem;color:#caaaff}
+</style>
+<h1>1071.engine / CUES</h1>
+<p>One recording, two regions. Switch tones mid-note to interrupt playback.</p>
+<button>Low</button> <button>High</button> <button>Stop</button>
+<output>Ready</output>
+<script src="../cue-bank.js"></script>
+<script>
+let ctx, bank
+const statusLine = document.querySelector('output')
+function tones() {
+  const rate = ctx.sampleRate
+  const buffer = ctx.createBuffer(1, rate * 2, rate)
+  const samples = buffer.getChannelData(0)
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / rate % 1
+    samples[i] = .16 * Math.sin(Math.PI * t) * Math.sin(2*Math.PI*(i < rate ? 220 : 440)*t)
+  }
+  return buffer
+}
+function stop() {
+  bank?.stop()
+  statusLine.value = 'Stopped'
+}
+document.querySelectorAll('button').forEach((button, i) => {
+  button.onclick = async () => {
+    if (i === 2) return stop()
+    try {
+      ctx ??= new AudioContext()
+      bank ??= cueBank1071(ctx, ctx.destination, tones)
+      statusLine.value = "Last cue / " + button.textContent
+      await Promise.all([ctx.resume(), bank.play(i, i+1)])
+    } catch (error) { statusLine.value = error.message; return }
+  }
+})
+document.addEventListener('visibilitychange', () => { if (document.hidden) stop() })
+</script></html>

@@ -31,3 +31,7 @@ Define jump apex, travel distance, input buffer and ledge grace in seconds and w
 ## Open world
 
 Start with three adjacent cells. Assign each persistent entity a stable identifier and define ownership at boundaries. Cancel stale loads after backtracking. Cross the same seam repeatedly while recording frame time and resident resources. Reload on either side and verify that persistent entities appear exactly once.
+
+## Dialogue playback
+
+In HEEL a player can hang up before the phone recording finishes decoding. The standalone cue bank generalizes that cancellation pattern. Keep a channel per conversation, route it through the game's mix bus and stop it whenever the conversation closes. The host owns captions, mute, loading errors and visibility events. Treat a false play result as cancellation so obsolete lines never appear as captions. Test rapid switching during a slow load, replay after a failed request and hiding the page mid-line.

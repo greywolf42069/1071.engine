@@ -2,7 +2,7 @@
 
 Browser game runtime extracted from [HEEL](https://heel-8711-hall.pluckyperch45.chatgpt.site), a psychological horror game made for the MDINU community.
 
-**0.6.0 · MIT · optional Three.js geometry helper**
+**0.7.0 · MIT · optional Three.js geometry helper**
 
 This SDK contains stereo positioning, input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. Multiplayer and editor tools are future work.
 
@@ -14,6 +14,7 @@ From the repository root, run the tests with Node 18 or newer.
 
 ```sh
 node tests/core.cjs
+node tests/cue-bank.cjs
 ```
 
 ## Integrate
@@ -101,3 +102,20 @@ Use a separate fitting for the drain and a simple collision footprint for the ca
 ## Pillows
 
 Use `Engine1071.pillow(THREE, 'y', 14)` for a static unit cushion with pinched edges and face UVs. Choose x, y or z for the thickness axis. Share the geometry and scale individual meshes. The default 14 segments produce 1,008 triangles. The supported range is 6–48. Folds are fixed at construction.
+
+## Cue bank · 0.7.0
+
+Open [Cues](examples/cues.html) to switch between two tones in one generated buffer. Load cue-bank.js as a classic script, or require it in CommonJS. It works independently of core.js.
+
+```js
+const dialogue = cueBank1071(context, masterGain, async () => {
+  const response = await fetch('dialogue.wav')
+  if (!response.ok) throw Error('Audio HTTP ' + response.status)
+  return context.decodeAudioData(await response.arrayBuffer())
+})
+// Inside a user gesture, resume the context and request a region.
+await context.resume()
+await dialogue.play(0.5, 2.25)
+```
+
+play(start, end) uses seconds and an exclusive end. One channel caches one decoded AudioBuffer. A new request replaces playback and cancels pending starts. Call stop() on pause, scene exit or focus loss. It is safe to repeat. A play promise resolves true on start or false on cancellation. Invalid regions and current load errors reject. Failed loads retry on the next request. Use separate channels for overlapping voices.
