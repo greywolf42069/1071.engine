@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1071.engine · Orbit</title>
+<style>
+body{margin:0;background:#090914;color:#eee8ff;font:14px monospace;display:grid;place-content:center;min-height:100svh;text-align:center}
+canvas{width:min(80vw,56vh);aspect-ratio:1}h1{font-size:18px;letter-spacing:.12em}
+button{background:#271e3e;color:inherit;font:inherit;border:1px solid #796997;padding:14px;margin:16px 0}
+</style>
+<h1>1071.engine / ORBIT</h1>
+<canvas aria-label="A lilac point completes an orbit every six seconds"></canvas>
+<output></output><button>Pause</button>
+<script src="../core.js"></script>
+<script>
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
+const button=document.querySelector('button'),out=document.querySelector('output')
+let t=0,last=performance.now(),paused=false,scale=1
+function size(){
+ const w=canvas.clientWidth
+ scale=Engine1071.pixelCap(w,w,devicePixelRatio,matchMedia('(pointer:coarse)').matches)
+ canvas.width=canvas.height=Math.round(w*scale)
+}
+size();addEventListener('resize',size)
+button.onclick=()=>{paused=!paused;last=performance.now();button.textContent=paused?'Resume':'Pause'}
+function step(dt){t=(t+dt)%6}
+function frame(now){
+ const steps=paused?0:Engine1071.advance(now-last,step)
+ last=now
+ const r=canvas.width/2
+ ctx.setTransform(r,0,0,r,r,r)
+ ctx.clearRect(-1,-1,2,2)
+ ctx.strokeStyle='#58436c';ctx.lineWidth=.006
+ ctx.beginPath();ctx.arc(0,0,.72,0,2*Math.PI);ctx.stroke()
+ for(let i=55;i>=0;i--){
+  const a=t*Math.PI/3-i*.017
+  ctx.fillStyle='rgba(211,160,255,'+(1-i/56)**3+')'
+  ctx.beginPath();ctx.arc(.72*Math.cos(a),.72*Math.sin(a),i===0?.045:.015,0,2*Math.PI);ctx.fill()
+ }
+ out.value=steps+' steps · '+scale.toFixed(2)+'× · '+t.toFixed(2)+' s'
+ requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script></html>

@@ -1,0 +1,51 @@
+# 1071.engine
+
+Browser game runtime extracted from [HEEL](https://heel-8711-hall.pluckyperch45.chatgpt.site), a psychological horror game made for the MDINU community.
+
+**0.1.0 · MIT · no dependencies**
+
+This first SDK contains the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. Multiplayer and editor tools are future work.
+
+## Run it
+
+Open [examples/orbit.html](examples/orbit.html) locally after cloning. The point completes a revolution every six seconds of simulation time. Pause freezes the clock. Resize the window to see how the drawing buffer scales.
+
+From the repository root, run the tests with Node 18 or newer.
+
+```sh
+node tests/core.cjs
+```
+
+## Integrate
+
+Load core.js as a classic script before your game. The browser exposes a shared lexical binding named Engine1071. Store elapsed time in milliseconds and express motion in units per second.
+
+```html
+<body>
+<script src="core.js"></script>
+<script>
+let previous = performance.now()
+let distance = 0
+function move(dt) { distance += 3 * dt }
+function frame(now) {
+  Engine1071.advance(now - previous, move)
+  previous = now
+  document.body.textContent = distance.toFixed(2) + ' metres'
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script>
+```
+
+| API | Contract |
+| --- | --- |
+| advance(elapsedMs, step) | Consume up to 250 ms in steps no longer than 1/60 second. Pass seconds to step. Return false from step to interrupt. Returns the step count. |
+| pixelCap(width, height, dpr, coarse) | Pass positive CSS dimensions and device pixel ratio. Caps ratio at 1.55 and targets at most 845,000 coarse-pointer pixels or 1,510,000 desktop pixels before rounding. |
+| nextRatio(ratio, cap, elapsedMs) | Call once per 24 active frames. Reduce above 760 ms, raise below 455 ms. The lower bound is the smaller of 0.65 and the cap. |
+| frameProbe(renderer) | Supply a renderer with getContext() for optional WebGL 2 timer queries. Call start before simulation, draw before rendering and end after submission. summary() returns text and resets the CPU averages. |
+
+Reset the previous timestamp on resume. The stepper discards long stalls and allows fractional steps. A networked simulation requiring exact tick parity needs its own fixed tick accumulator.
+
+## Development
+
+Read [the production playbooks](docs/production.md) and [contributor guidance](AGENTS.md). Preserve the [MIT notice](LICENSE) when redistributing. HEEL creative material is outside this repository.
