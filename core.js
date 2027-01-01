@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// 1071.engine 0.5.0 | classic browser script, no dependencies
+// 1071.engine 0.6.0 | classic browser script, no dependencies
 const Engine1071=(()=>{
  'use strict'
  function pixelCap(width,height,dpr,coarse=false){
@@ -176,5 +176,28 @@ function frameProbe(renderer){
   g.setIndex(indices);g.computeVertexNormals()
   return g
  }
- return Object.freeze({vessel,roundedBox,stereo,soundField,stick,axes,blocked,slide,advance,pixelCap,nextRatio,frameProbe})
+ // Unit soft shell. Thickness is along the requested local axis.
+ function pillow(T,axis='y',segments=14){
+  if(!['x','y','z'].includes(axis)||!Number.isInteger(segments)||segments<6||segments>48)
+   throw new RangeError('Invalid pillow axis or subdivisions')
+  const geo=new T.BoxGeometry(1,1,1,segments,2,segments)
+  const {position:p,uv}=geo.attributes
+  for(let i=0;i<p.count;i++){
+   const u=2*p.getX(i),v=2*p.getZ(i),side=2*p.getY(i)
+   const edge=Math.max(Math.abs(u),Math.abs(v))
+   const fill=Math.max(0,(1-u*u)*(1-v*v))**.42
+   const crease=.055*Math.sin(16*u+3*v)*Math.cos(13*v-u)*edge*edge
+   const hem=side===0?1:.978
+   const x=u*.5*hem*(1-.048*(1-v*v))
+   const z=v*.5*hem*(1-.056*(1-u*u))
+   const y=.5*side*(.082+.918*fill+crease)
+   p.setXYZ(i,x,y,z)
+   uv.setXY(i,.5+.5*u,.5-.5*v)
+  }
+  geo.computeVertexNormals()
+  if(axis==='x')geo.rotateZ(-Math.PI/2)
+  if(axis==='z')geo.rotateX(Math.PI/2)
+  return geo
+ }
+ return Object.freeze({pillow,vessel,roundedBox,stereo,soundField,stick,axes,blocked,slide,advance,pixelCap,nextRatio,frameProbe})
 })()

@@ -2,7 +2,7 @@
 
 Browser game runtime extracted from [HEEL](https://heel-8711-hall.pluckyperch45.chatgpt.site), a psychological horror game made for the MDINU community.
 
-**0.5.0 · MIT · optional Three.js geometry helper**
+**0.6.0 · MIT · optional Three.js geometry helper**
 
 This SDK contains stereo positioning, input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. Multiplayer and editor tools are future work.
 
@@ -97,3 +97,7 @@ const basin = Engine1071.vessel(THREE, [
 ```
 
 Use a separate fitting for the drain and a simple collision footprint for the cabinet. Check mesh winding, rim highlights and player clearance independently.
+
+## Pillows
+
+Use `Engine1071.pillow(THREE, 'y', 14)` for a static unit cushion with pinched edges and face UVs. Choose x, y or z for the thickness axis. Share the geometry and scale individual meshes. The default 14 segments produce 1,008 triangles. The supported range is 6–48. Folds are fixed at construction.
