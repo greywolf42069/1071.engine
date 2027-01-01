@@ -2,9 +2,9 @@
 
 Browser game runtime extracted from [HEEL](https://heel-8711-hall.pluckyperch45.chatgpt.site), a psychological horror game made for the MDINU community.
 
-**0.1.0 · MIT · no dependencies**
+**0.2.0 · MIT · no dependencies**
 
-This first SDK contains the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. Multiplayer and editor tools are future work.
+This SDK contains input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. Multiplayer and editor tools are future work.
 
 ## Run it
 
@@ -49,3 +49,14 @@ Reset the previous timestamp on resume. The stepper discards long stalls and all
 ## Development
 
 Read [the production playbooks](docs/production.md) and [contributor guidance](AGENTS.md). Preserve the [MIT notice](LICENSE) when redistributing. HEEL creative material is outside this repository.
+
+## Input and collision
+
+Open [Slide](examples/slide.html) and steer through three barriers with WASD or a pointer drag. Hold a diagonal against a wall to test sliding. Release the pointer outside the canvas to check capture cleanup.
+
+- **stick(dx, dy, travel, out)** converts pixel displacement into x and z axes, preserving partial deflection and limiting full travel to a unit circle. Use positive travel.
+- **axes(keys, x, z, deadzone, out)** adds WASD key states to the stick. Forward is negative z. The default radial dead zone is 0.105. Divide speed by Math.max(1, m) using the returned magnitude m to cap diagonals without losing analog speed.
+- **blocked(rects, x, z, padding)** tests a point against rectangles ordered [minX, maxX, minZ, maxZ]. Padding expands each side. Exact edge contact is legal.
+- **slide(position, dx, dz, rects, padding)** tests x then z and mutates the supplied position. Height is preserved. This is discrete planar collision. Keep displacement per step below the thinnest obstacle or subdivide long moves to avoid tunneling. Stairs and floor selection belong to the scene.
+
+Reuse the optional output objects in hot paths. The application owns pointer capture, cancellation and binding choices. Run node tests/core.cjs after changing the helpers.

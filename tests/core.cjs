@@ -30,3 +30,19 @@ p.start();p.draw();p.end()
 assert.match(p.summary(),/GPU —/)
 assert(!p.summary().includes('NaN'))
 console.log('1071.engine core passed')
+const {stick,axes,blocked,slide}=engine
+const sample={}
+assert.equal(stick(3,4,10,sample),sample)
+assert.equal(sample.x,.3)
+assert.equal(stick(6,8,5).z,.8)
+assert.throws(()=>stick(1,1,0),/positive/)
+assert.equal(axes({},.1,0).m,0)
+assert.equal(axes({KeyW:true},0,1).m,0)
+assert.equal(axes({KeyW:true,KeyD:true}).m,Math.SQRT2)
+const wall=[[1,2,-2,2]]
+assert.equal(blocked(wall,.75,0,.25),false)
+assert.equal(blocked(wall,.76,0,.25),true)
+const position={x:.75,y:4,z:0}
+assert.equal(slide(position,.05,.1,wall,.25),position)
+assert.deepEqual(position,{x:.75,y:4,z:.1})
+console.log('Input and sliding passed')

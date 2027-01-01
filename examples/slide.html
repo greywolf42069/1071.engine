@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1071.engine · Slide</title>
+<style>
+body{background:#100d18;color:#f6eddf;font:15px monospace;display:grid;justify-items:center;margin:0}
+canvas{width:min(90vw,68vh);touch-action:none;background:#1e1929;border:1px solid #716481}
+p{max-width:90vw;text-align:center}h1{font:18px monospace;letter-spacing:.15em}
+</style>
+<h1>1071.engine / SLIDE</h1>
+<canvas width="640" height="640" aria-label="Move the gold square through the gaps to the violet ring"></canvas>
+<p>Use WASD or drag anywhere on the board.</p>
+<output aria-live="polite">Reach the violet ring</output>
+<script src="../core.js"></script>
+<script>
+const board=document.querySelector('canvas'),ctx=board.getContext('2d')
+const player={x:80,z:80},keys={},pad={x:0,z:0},motion={}
+const walls=[[0,640,0,10],[0,640,630,640],[0,10,0,640],[630,640,0,640],
+ [180,220,10,420],[340,380,220,630],[500,540,10,420]]
+let pointer=null,last=performance.now(),finished=false
+onkeydown=e=>{keys[e.code]=true}
+onkeyup=e=>{delete keys[e.code]}
+function reset(){pointer=null;pad.x=pad.z=0}
+onblur=()=>{reset();for(const k in keys)delete keys[k]}
+board.onpointerdown=e=>{
+ if(pointer)return
+ board.setPointerCapture(e.pointerId)
+ pointer={id:e.pointerId,x:e.clientX,y:e.clientY}
+}
+board.onpointermove=e=>{
+ if(pointer?.id===e.pointerId)Engine1071.stick(e.clientX-pointer.x,e.clientY-pointer.y,55,pad)
+}
+board.onpointerup=board.onpointercancel=board.onlostpointercapture=e=>{
+ if(pointer?.id===e.pointerId)reset()
+}
+function tick(dt){
+ const {x,z,m}=Engine1071.axes(keys,pad.x,pad.z,.105,motion)
+ const speed=dt*260/Math.max(1,m)
+ Engine1071.slide(player,x*speed,z*speed,walls,14)
+ if(!finished&&Math.hypot(player.x-575,player.z-560)<34){
+  finished=true
+  document.querySelector('output').value='Reached · reload to replay'
+ }
+}
+function frame(now){
+ Engine1071.advance(now-last,tick);last=now
+ ctx.clearRect(0,0,640,640)
+ ctx.fillStyle='#645373'
+ for(const [l,r,n,s] of walls)ctx.fillRect(l,n,r-l,s-n)
+ ctx.strokeStyle=finished?'#91edce':'#ce90ff';ctx.lineWidth=5
+ ctx.beginPath();ctx.arc(575,560,34,0,Math.PI*2);ctx.stroke()
+ ctx.fillStyle='#ffc889';ctx.fillRect(player.x-14,player.z-14,28,28)
+ requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script></html>

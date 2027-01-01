@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// 1071.engine 0.1.0 | classic browser script, no dependencies
+// 1071.engine 0.2.0 | classic browser script, no dependencies
 const Engine1071=(()=>{
  'use strict'
  function pixelCap(width,height,dpr,coarse=false){
@@ -53,5 +53,33 @@ function frameProbe(renderer){
  }
 }
 
- return Object.freeze({advance,pixelCap,nextRatio,frameProbe})
+ // Use caller-owned objects in per-frame paths.
+ function stick(dx,dy,travel,out={}){
+  if(!(travel>0&&Number.isFinite(travel)))throw new RangeError('Expected positive stick travel')
+  const d=Math.max(travel,Math.hypot(dx,dy))
+  out.x=dx/d;out.z=dy/d
+  return out
+ }
+ function axes(keys,x=0,z=0,deadzone=.105,out={}){
+  x+=Number(!!keys.KeyD)-Number(!!keys.KeyA)
+  z+=Number(!!keys.KeyS)-Number(!!keys.KeyW)
+  let m=Math.hypot(x,z)
+  if(m<deadzone)x=z=m=0
+  out.x=x;out.z=z;out.m=m
+  return out
+ }
+ // Rectangles use [minX,maxX,minZ,maxZ]. Exact contact is allowed.
+ function blocked(rects,x,z,padding=0){
+  for(let i=0;i<rects.length;i++){
+   const r=rects[i]
+   if(x>r[0]-padding&&x<r[1]+padding&&z>r[2]-padding&&z<r[3]+padding)return true
+  }
+  return false
+ }
+ function slide(position,dx,dz,rects,padding=0){
+  if(!blocked(rects,position.x+dx,position.z,padding))position.x+=dx
+  if(!blocked(rects,position.x,position.z+dz,padding))position.z+=dz
+  return position
+ }
+ return Object.freeze({stick,axes,blocked,slide,advance,pixelCap,nextRatio,frameProbe})
 })()
