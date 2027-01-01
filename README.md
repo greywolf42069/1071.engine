@@ -2,7 +2,7 @@
 
 Browser game runtime extracted from [HEEL](https://heel-8711-hall.pluckyperch45.chatgpt.site), a psychological horror game made for the MDINU community.
 
-**0.4.0 · MIT · optional Three.js geometry helper**
+**0.5.0 · MIT · optional Three.js geometry helper**
 
 This SDK contains stereo positioning, input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. Multiplayer and editor tools are future work.
 
@@ -84,3 +84,16 @@ scene.add(island)
 ```
 
 Use a positive radius below half the smallest dimension and an integer segment count from 1 to 12. Two segments produce 300 triangles. Cache by dimensions, radius and segments when instancing. Dispose geometry after its last user leaves. Run node tests/mesh.cjs with Three.js installed or pass an absolute path to a compatible CommonJS build. The test checks bounds, normals, curvature and texture coordinates.
+
+## Hollow fixtures
+
+Engine1071.vessel(THREE, profile, segments, exponent) sweeps a sequence of cross sections around a shared vertical axis. Each row holds half-width, height and half-depth. Trace the outside upward, cross the rim and descend to the drain. The first and last rings stay open. The default 48 segments and exponent 2 produce ellipses. Higher exponents approach rounded rectangles. Use a solid-color material because the planar UVs overlap inside and outside.
+
+```js
+const basin = Engine1071.vessel(THREE, [
+  [.29, 0, .14], [.49, .15, .25], [.46, .15, .22],
+  [.32, .03, .12], [.035, .019, .035]
+], 48, 3)
+```
+
+Use a separate fitting for the drain and a simple collision footprint for the cabinet. Check mesh winding, rim highlights and player clearance independently.

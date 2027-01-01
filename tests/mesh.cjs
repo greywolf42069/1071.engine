@@ -24,3 +24,13 @@ for(const [w,h,d,r] of [[2.86,.085,1.13,.012],[.78,.05,3.2,.009],[1,1,1,.1]]){
  g.dispose()
 }
 console.log('Rounded box bounds, radii, normals and UVs passed')
+const vessel=require('node:vm').runInNewContext(source+';Engine1071.vessel')
+assert.throws(()=>vessel(T,[[0,0,1],[1,1,1]]),/Invalid/)
+const bowl=vessel(T,[[.3,0,.2],[.4,.2,.25],[.35,.2,.21],[.02,.04,.02]],48,3)
+assert.equal(bowl.index.count,48*3*6)
+const {normal,position}=bowl.attributes
+assert(normal.getX(0)>0&&normal.getX(144)<0)
+assert([...position.array,...normal.array].every(Number.isFinite))
+assert(Array.from(bowl.index.array).every(i=>i<position.count))
+bowl.dispose()
+console.log('Vessel winding, seam and inner wall passed')

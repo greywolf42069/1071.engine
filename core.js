@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// 1071.engine 0.4.0 | classic browser script, no dependencies
+// 1071.engine 0.5.0 | classic browser script, no dependencies
 const Engine1071=(()=>{
  'use strict'
  function pixelCap(width,height,dpr,coarse=false){
@@ -150,5 +150,31 @@ function frameProbe(renderer){
   }
   return geo
  }
- return Object.freeze({roundedBox,stereo,soundField,stick,axes,blocked,slide,advance,pixelCap,nextRatio,frameProbe})
+ // Closed perimeter rings, bottom to rim to inner floor. Each row is [halfWidth,y,halfDepth].
+ function vessel(T,profile,segments=48,exponent=2){
+  if(!Array.isArray(profile)||profile.length<2||!Number.isInteger(segments)||segments<8||segments>256||
+     !Number.isFinite(exponent)||exponent<2||exponent>12||
+     profile.some(row=>!Array.isArray(row)||row.length!==3||!row.every(Number.isFinite)||row[0]<=0||row[2]<=0))
+   throw new RangeError('Invalid vessel profile')
+  const vertices=[],uv=[],indices=[]
+  for(let j=0;j<profile.length;j++){
+   const [w,y,d]=profile[j]
+   for(let i=0;i<segments;i++){
+    const angle=i*Math.PI*2/segments,x=Math.cos(angle),z=Math.sin(angle)
+    const r=(Math.abs(x)**exponent+Math.abs(z)**exponent)**(-1/exponent)
+    vertices.push(w*x*r,y,d*z*r)
+    uv.push(.5+.5*x*r,.5+.5*z*r)
+    if(j){
+     const a=(j-1)*segments+i,b=(j-1)*segments+(i+1)%segments
+     indices.push(a,a+segments,b,b,a+segments,b+segments)
+    }
+   }
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  g.setIndex(indices);g.computeVertexNormals()
+  return g
+ }
+ return Object.freeze({vessel,roundedBox,stereo,soundField,stick,axes,blocked,slide,advance,pixelCap,nextRatio,frameProbe})
 })()
