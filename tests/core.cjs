@@ -46,3 +46,24 @@ const position={x:.75,y:4,z:0}
 assert.equal(slide(position,.05,.1,wall,.25),position)
 assert.deepEqual(position,{x:.75,y:4,z:.1})
 console.log('Input and sliding passed')
+const {stereo,soundField}=engine
+assert.equal(stereo(2,0,0).pan,.77)
+assert.equal(stereo(2,0,Math.PI).pan,-.77)
+assert.equal(stereo(0,0,0).pan,0)
+assert(stereo(0,8,0).gain<stereo(0,2,0).gain)
+let disconnected=0,changes=[]
+function node(){
+ const param={setTargetAtTime(v){changes.push(v)}}
+ return {pan:param,gain:param,connect(n){return n},disconnect(){disconnected++},start(){},stop(){}}
+}
+const field=soundField({currentTime:0,createBufferSource:node,createGain:node,createStereoPanner:node},{})
+const listener={x:0,z:0}
+const cue=field.play({},2,0,1,listener,0)
+field.update(listener,0);assert.equal(changes.length,0)
+field.update(listener,Math.PI);assert.deepEqual(changes,[-.77])
+listener.x=-2;field.update(listener,Math.PI);assert.equal(changes.length,2)
+cue.onended();assert.equal(field.size,0)
+field.play({},0,0,.5,listener,0)
+field.clear();field.clear()
+assert.equal(field.size,0);assert.equal(disconnected,6)
+console.log('Stereo orientation, attenuation and disposal passed')

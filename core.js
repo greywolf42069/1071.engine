@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// 1071.engine 0.2.0 | classic browser script, no dependencies
+// 1071.engine 0.3.0 | classic browser script, no dependencies
 const Engine1071=(()=>{
  'use strict'
  function pixelCap(width,height,dpr,coarse=false){
@@ -81,5 +81,43 @@ function frameProbe(renderer){
   if(!blocked(rects,position.x,position.z+dz,padding))position.z+=dz
   return position
  }
- return Object.freeze({stick,axes,blocked,slide,advance,pixelCap,nextRatio,frameProbe})
+ // Yaw zero looks toward -Z. Rotate the source into the listener's right axis.
+ function stereo(dx,dz,yaw,volume=1,out={}){
+  const d=Math.max(1,Math.hypot(dx,dz))
+  out.pan=.77*(dx*Math.cos(yaw)-dz*Math.sin(yaw))/d
+  out.gain=volume/(1+.16*d)
+  return out
+ }
+ function soundField(context,bus){
+  const active=new Set(),mix={}
+  function update(listener,yaw){
+   for(const v of active){
+    stereo(v.x-listener.x,v.z-listener.z,yaw,v.volume,mix)
+    if(Math.abs(v.pan-mix.pan)>.001){
+     v.pan=mix.pan;v.p.pan.setTargetAtTime(v.pan,context.currentTime,.025)
+    }
+    if(Math.abs(v.gain-mix.gain)>.0001){
+     v.gain=mix.gain;v.g.gain.setTargetAtTime(v.gain,context.currentTime,.025)
+    }
+   }
+  }
+  function play(buffer,x,z,volume,listener,yaw){
+   const source=context.createBufferSource(),p=context.createStereoPanner(),g=context.createGain()
+   const v={source,p,g,x,z,volume,...stereo(x-listener.x,z-listener.z,yaw,volume,mix)}
+   source.buffer=buffer;p.pan.value=v.pan;g.gain.value=v.gain
+   source.connect(p).connect(g).connect(bus)
+   source.onended=()=>{
+    if(!active.delete(v))return
+    source.onended=null;source.disconnect();p.disconnect();g.disconnect()
+   }
+   active.add(v)
+   try{source.start()}catch(error){source.onended();throw error}
+   return source
+  }
+  function clear(){
+   for(const v of active){v.source.stop();v.source.onended?.()}
+  }
+  return {play,update,clear,get size(){return active.size}}
+ }
+ return Object.freeze({stereo,soundField,stick,axes,blocked,slide,advance,pixelCap,nextRatio,frameProbe})
 })()

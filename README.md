@@ -2,9 +2,9 @@
 
 Browser game runtime extracted from [HEEL](https://heel-8711-hall.pluckyperch45.chatgpt.site), a psychological horror game made for the MDINU community.
 
-**0.2.0 · MIT · no dependencies**
+**0.3.0 · MIT · no dependencies**
 
-This SDK contains input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. Multiplayer and editor tools are future work.
+This SDK contains stereo positioning, input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. Multiplayer and editor tools are future work.
 
 ## Run it
 
@@ -60,3 +60,13 @@ Open [Slide](examples/slide.html) and steer through three barriers with WASD or 
 - **slide(position, dx, dz, rects, padding)** tests x then z and mutates the supplied position. Height is preserved. This is discrete planar collision. Keep displacement per step below the thinnest obstacle or subdivide long moves to avoid tunneling. Stairs and floor selection belong to the scene.
 
 Reuse the optional output objects in hot paths. The application owns pointer capture, cancellation and binding choices. Run node tests/core.cjs after changing the helpers.
+
+## Positional sound
+
+Open [Listen](examples/listen.html) in a browser. Press Play, turn from 0° to 180° and increase distance. The mono air sample is generated locally. Pan changes from right to left and gain drops with distance.
+
+- **stereo(dx, dz, yaw, volume, out)** returns pan and gain for a horizontal source offset from the listener. Yaw is in radians. Zero faces negative Z. The first world unit softens panning near the listener. Gain is volume divided by 1 + 0.16 times distance, with distance clamped to at least one.
+- **soundField(context, bus)** uses a Web Audio context and an output node. Call play(buffer, x, z, volume, listener, yaw) with a decoded AudioBuffer and a listener with x and z properties. The result is an AudioBufferSourceNode. Use addEventListener for additional ended callbacks so the field retains its cleanup handler.
+- Call update(listener, yaw) after movement. Changed parameters approach their targets with a 25 ms time constant. Ended sounds disconnect automatically. Check size for the active count and call clear() when leaving the scene. Handle autoplay permission, pause policy and long voice playback in the host.
+
+The model uses stereo balance and distance. It does not simulate elevation, occlusion or room reflections.

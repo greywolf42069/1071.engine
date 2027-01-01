@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1071.engine · Listen</title>
+<style>
+body{background:#100d18;color:#f6eddf;font:16px system-ui;margin:auto;max-width:25rem;padding:6vh 6vw}
+h1{font:18px monospace;letter-spacing:.15em}
+p{line-height:1.5;color:#c7bcd6}
+input,button{display:block;width:100%;margin:12px 0 20px;accent-color:#cc9fff;min-height:40px}
+button{background:#ead6ff;color:#281435;border:0;border-radius:4px;font:bold 16px system-ui}
+output{color:#eac0ff;font:15px monospace}
+</style>
+<h1>1071.engine / LISTEN</h1>
+<p>A fixed sound source sits to your right. Play a soft rush of air and turn around. Headphones make the shift easier to hear.</p>
+<label>Turn <span id="angle"></span><input type="range" min="0" max="180" value="0" id="turn"></label>
+<label>Distance <span id="range"></span><input type="range" min="1" max="15" value="2" id="distance"></label>
+<output></output>
+<button>Play air · 5 seconds</button>
+<script src="../core.js"></script>
+<script>
+const $=s=>document.querySelector(s),listener={x:0,z:0}
+let ctx,field,buffer,yaw=0
+function update(){
+ const degrees=Number($('#turn').value),d=Number($('#distance').value)
+ yaw=degrees*Math.PI/180;listener.x=-d
+ $('#angle').textContent=degrees+'°';$('#range').textContent=d+' m'
+ field?.update(listener,yaw)
+ const mix=Engine1071.stereo(d,0,yaw,.32)
+ $('output').value='Pan '+mix.pan.toFixed(2)+'  /  Gain '+mix.gain.toFixed(2)
+}
+function stop(){field?.clear();$('button').textContent='Play air · 5 seconds'}
+$('button').onclick=async()=>{
+ if(field?.size)return stop()
+ ctx??=new AudioContext()
+ await ctx.resume()
+ field??=Engine1071.soundField(ctx,ctx.destination)
+ if(!buffer){
+  const hz=ctx.sampleRate
+  buffer=ctx.createBuffer(1,hz*5,hz)
+  const samples=buffer.getChannelData(0)
+  let seed=1071,v=0
+  for(let i=0;i<samples.length;i++){
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0
+   v=.94*v+.06*(seed/2147483648-1)
+   samples[i]=v*Math.min(1,i/(hz*.12),(samples.length-i)/(hz*.35))
+  }
+ }
+ const source=field.play(buffer,0,0,.32,listener,yaw)
+ $('button').textContent='Stop'
+ source.addEventListener('ended',()=>{if(!field.size)stop()},{once:true})
+}
+document.onvisibilitychange=()=>{if(document.hidden)stop()}
+document.oninput=update;update()
+</script></html>
