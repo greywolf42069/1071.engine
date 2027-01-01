@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// 1071.engine 0.3.0 | classic browser script, no dependencies
+// 1071.engine 0.4.0 | classic browser script, no dependencies
 const Engine1071=(()=>{
  'use strict'
  function pixelCap(width,height,dpr,coarse=false){
@@ -119,5 +119,36 @@ function frameProbe(renderer){
   }
   return {play,update,clear,get size(){return active.size}}
  }
- return Object.freeze({stereo,soundField,stick,axes,blocked,slide,advance,pixelCap,nextRatio,frameProbe})
+ // Unit box scaled by the caller. Map edge loops into a constant world radius.
+ function roundedBox(T,width,height,depth,radius,segments=2){
+  const sizes=[width,height,depth]
+  if(!sizes.every(n=>Number.isFinite(n)&&n>0)||!(radius>0&&radius<Math.min(...sizes)/2)||
+     !Number.isInteger(segments)||segments<1||segments>12)throw new RangeError('Invalid box dimensions, radius or segment count')
+  const n=2*segments+1,geo=new T.BoxGeometry(1,1,1,n,n,n)
+  const {position,normal,uv}=geo.attributes
+  const p=new T.Vector3(),q=p.clone(),size=new T.Vector3(...sizes)
+  const inner=size.clone().multiplyScalar(.5).addScalar(-radius)
+  const min=inner.clone().negate()
+  function remap(t,length){
+   const k=Math.round((t+.5)*n)
+   return k<=segments?-.5+radius*k/(segments*length):.5-radius*(n-k)/(segments*length)
+  }
+  for(let i=0;i<position.count;i++){
+   const side=normal.getX(i)!==0,top=normal.getY(i)!==0
+   p.fromBufferAttribute(position,i)
+   p.set(remap(p.x,width),remap(p.y,height),remap(p.z,depth)).multiply(size)
+   q.copy(p).clamp(min,inner)
+   p.sub(q).normalize()
+   normal.setXYZ(i,p.x*width,p.y*height,p.z*depth)
+   p.multiplyScalar(radius).add(q).divide(size)
+   position.setXYZ(i,p.x,p.y,p.z)
+   uv.setXY(i,.5+remap(uv.getX(i)-.5,side?depth:width),.5+remap(uv.getY(i)-.5,top?depth:height))
+  }
+  for(let i=0;i<normal.count;i++){
+   p.fromBufferAttribute(normal,i).normalize()
+   normal.setXYZ(i,p.x,p.y,p.z)
+  }
+  return geo
+ }
+ return Object.freeze({roundedBox,stereo,soundField,stick,axes,blocked,slide,advance,pixelCap,nextRatio,frameProbe})
 })()

@@ -1,0 +1,26 @@
+// Pass an absolute path to a compatible Three.js CommonJS build.
+const assert=require('node:assert/strict')
+const T=require(process.argv[2]||'three')
+const fs=require('node:fs')
+const source=fs.readFileSync(require('node:path').join(__dirname,'../core.js'),'utf8')
+const {roundedBox}=require('node:vm').runInNewContext(source+';Engine1071')
+assert.throws(()=>roundedBox(T,1,1,1,.5),/Invalid/)
+for(const [w,h,d,r] of [[2.86,.085,1.13,.012],[.78,.05,3.2,.009],[1,1,1,.1]]){
+ const g=roundedBox(T,w,h,d,r)
+ g.scale(w,h,d)
+ g.computeBoundingBox()
+ const size=g.boundingBox.getSize(new T.Vector3())
+ assert(size.distanceTo(new T.Vector3(w,h,d))<1e-5)
+ const inner=size.clone().multiplyScalar(.5).addScalar(-r)
+ const lo=inner.clone().negate(),p=new T.Vector3(),n=p.clone()
+ const {position,normal,uv}=g.attributes
+ for(let i=0;i<position.count;i++){
+  p.fromBufferAttribute(position,i)
+  const delta=p.clone().sub(p.clone().clamp(lo,inner))
+  assert(Math.abs(delta.length()-r)<1e-5)
+  assert(n.fromBufferAttribute(normal,i).dot(delta.normalize())>.999)
+  for(const v of [uv.getX(i),uv.getY(i)])assert(v>=0&&v<=1)
+ }
+ g.dispose()
+}
+console.log('Rounded box bounds, radii, normals and UVs passed')

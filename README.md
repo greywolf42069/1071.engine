@@ -2,7 +2,7 @@
 
 Browser game runtime extracted from [HEEL](https://heel-8711-hall.pluckyperch45.chatgpt.site), a psychological horror game made for the MDINU community.
 
-**0.3.0 · MIT · no dependencies**
+**0.4.0 · MIT · optional Three.js geometry helper**
 
 This SDK contains stereo positioning, input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. Multiplayer and editor tools are future work.
 
@@ -70,3 +70,17 @@ Open [Listen](examples/listen.html) in a browser. Press Play, turn from 0° to 1
 - Call update(listener, yaw) after movement. Changed parameters approach their targets with a 25 ms time constant. Ended sounds disconnect automatically. Check size for the active count and call clear() when leaving the scene. Handle autoplay permission, pause policy and long voice playback in the host.
 
 The model uses stereo balance and distance. It does not simulate elevation, occlusion or room reflections.
+
+## Rounded furniture and surface meshes
+
+Pass your Three.js namespace to roundedBox. It returns a unit BoxGeometry with loops concentrated near edges. Scale the mesh to the same width, height and depth you passed in. The normals compensate for that scale so narrow slabs catch light around a world-space radius.
+
+```js
+const dimensions = [2.86, 0.085, 1.13]
+const geometry = Engine1071.roundedBox(THREE, ...dimensions, 0.012, 2)
+const island = new THREE.Mesh(geometry, material)
+island.scale.set(...dimensions)
+scene.add(island)
+```
+
+Use a positive radius below half the smallest dimension and an integer segment count from 1 to 12. Two segments produce 300 triangles. Cache by dimensions, radius and segments when instancing. Dispose geometry after its last user leaves. Run node tests/mesh.cjs with Three.js installed or pass an absolute path to a compatible CommonJS build. The test checks bounds, normals, curvature and texture coordinates.
