@@ -2,9 +2,9 @@
 
 Browser game runtime extracted from [HEEL](https://heel-8711-hall.pluckyperch45.chatgpt.site), a psychological horror game made for the MDINU community.
 
-**0.7.0 · MIT · optional Three.js geometry helper**
+**0.8.0 · MIT · optional Three.js geometry helper**
 
-This SDK contains stereo positioning, input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. Multiplayer and editor tools are future work.
+This SDK contains stereo positioning, input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. 0.8 adds the multiplayer tick core. Editor tools are future work.
 
 ## Run it
 
@@ -15,6 +15,8 @@ From the repository root, run the tests with Node 18 or newer.
 ```sh
 node tests/core.cjs
 node tests/cue-bank.cjs
+node tests/tick.cjs
+node examples/proof-harness.cjs
 ```
 
 ## Integrate
@@ -119,3 +121,13 @@ await dialogue.play(0.5, 2.25)
 ```
 
 play(start, end) uses seconds and an exclusive end. One channel caches one decoded AudioBuffer. A new request replaces playback and cancels pending starts. Call stop() on pause, scene exit or focus loss. It is safe to repeat. A play promise resolves true on start or false on cancellation. Invalid regions and current load errors reject. Failed loads retry on the next request. Use separate channels for overlapping voices.
+
+## Multiplayer tick core
+
+Load tick-core.js as a classic script, browser binding Engine1071Tick, or require it in Node. Zero dependencies, transport agnostic: hosts move plain object inputs and snapshots over WebSocket, WebRTC, or the bundled loopback.
+
+Fixed tick simulation at 32, 64, or 128 tick, deterministic from seed, no wall clock or Math.random in the step. Server authority with input sanitization, dedupe by sequence, accumulator with 250 ms clamp, per client input acks. Client prediction replays unacked inputs after reconcile. Remote entities render from a 100 ms interpolation buffer with capped extrapolation. Lag compensation rewinds targets to the shooter view tick, clamped at 200 ms. Hitscan resolves against capsule hitboxes in sub-tick order, head times 3, limb times 0.75, with death, respawn, and score events.
+
+Proof harness, not a game: node examples/proof-harness.cjs runs 12 scripted clients at 64 tick for 10 seconds over loopback latency. Observed: tick 640, state hash 9f53fe8a, 7668 inputs accepted, 0 dropped, 251 shots, 34 kills, prediction error averaging 0.1022 m. examples/greybox-harness.html shows predicted local player and interpolated bots on canvas.
+
+Not in this slice: transport, lobby and matchmaking, delta snapshots, projectiles, gore replication, HUD and menus. The input and snapshot shapes are the frozen contracts those build on.

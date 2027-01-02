@@ -1,0 +1,86 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>1071.engine tick core — greybox proof harness</title>
+<!-- Proof harness only: top-down canvas proving SDK tick/prediction/interp.
+     Not a game, no assets. WASD move, mouse aim, click/hold fire. -->
+<style>body{background:#111;color:#ddd;font:14px monospace}canvas{background:#1a1a22}</style>
+<canvas id="c" width="640" height="640"></canvas>
+<div id="hud"></div>
+<script src="../tick-core.js"></script>
+<script>
+'use strict';
+const T = Engine1071Tick, TICK = 64;
+const obstacles = [[-4,0,-4,4,3,-3],[-12,0,6,-8,3,10],[8,0,6,12,3,10]];
+const opts = { tickRate: TICK, seed: 1071, bounds: [-16,16,-16,16], obstacles };
+const server = T.createServer(opts);
+server.addClient('you', { x: 0, z: 12, yaw: 0 });
+for (let i = 0; i < 5; i++)
+  server.addClient('bot' + i, { x: -10 + i * 5, z: -12, yaw: Math.PI });
+const pred = T.createPredictor(Object.assign({ entityId: 'you' }, opts));
+pred.reset(server.makeSnapshot());
+const interp = T.createInterpolator({ tickRate: TICK, delayMs: 100 });
+const link = T.createLoopback({ latencyPumps: 3 }); // ~47ms each way
+let lastError = 0, seq = 0;
+link.a.onMessage(snap => { lastError = pred.reconcile(snap).error; interp.push(snap); });
+link.b.onMessage(cmd => server.receiveInput('you', cmd));
+
+const keys = {}, mouse = { x: 320, y: 200, down: false };
+addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+cv.addEventListener('mousemove', e => { const r = cv.getBoundingClientRect();
+  mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; });
+cv.addEventListener('mousedown', () => mouse.down = true);
+addEventListener('mouseup', () => mouse.down = false);
+const S = 20, W = v => 320 + v * S; // world -> canvas
+
+let acc = 0, prev = performance.now(), botSeq = {};
+function frame(now) {
+  acc += Math.min(250, now - prev); prev = now;
+  const stepMs = 1000 / TICK;
+  while (acc >= stepMs) {
+    acc -= stepMs;
+    const me = pred.world.entities.get('you');
+    const yaw = Math.atan2(-(mouse.x - W(me.pos.x)), -(mouse.y - W(me.pos.z)));
+    const cmd = { seq: seq++, subTick: acc / stepMs,
+      moveX: (keys.d ? 1 : 0) - (keys.a ? 1 : 0),
+      moveZ: (keys.w ? 1 : 0) - (keys.s ? 1 : 0),
+      yaw, pitch: 0, buttons: { fire: mouse.down, jump: !!keys[' '] },
+      viewTick: Math.max(0, server.world.tick - 6.4) };
+    pred.predict(cmd); link.a.send(cmd);
+    for (let i = 0; i < 5; i++) { // scripted bots, server-side inputs
+      const id = 'bot' + i, b = server.world.entities.get(id);
+      botSeq[id] = (botSeq[id] || 0) + 1;
+      server.receiveInput(id, { seq: botSeq[id],
+        moveZ: 1, moveX: Math.sin(server.world.tick / 40 + i),
+        yaw: Math.atan2(-b.pos.x, -b.pos.z) + Math.PI, pitch: 0,
+        buttons: { fire: server.world.tick % 20 === i } });
+    }
+    const r = server.advance(stepMs);
+    link.b.send(r.snapshot); link.pump();
+  }
+  // Render: local player predicted, remotes interpolated.
+  ctx.clearRect(0, 0, 640, 640);
+  ctx.fillStyle = '#333';
+  for (const o of obstacles) ctx.fillRect(W(o[0]), W(o[2]), (o[3]-o[0])*S, (o[5]-o[2])*S);
+  const view = interp.sample();
+  if (view) for (const id in view.entities) {
+    if (id === 'you') continue;
+    const e = view.entities[id];
+    ctx.fillStyle = e.alive ? '#c44' : '#555';
+    ctx.beginPath(); ctx.arc(W(e.pos.x), W(e.pos.z), 7, 0, 7); ctx.fill();
+  }
+  const me = pred.world.entities.get('you');
+  ctx.fillStyle = me.alive ? '#4c4' : '#555';
+  ctx.beginPath(); ctx.arc(W(me.pos.x), W(me.pos.z), 7, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#4c4'; ctx.beginPath();
+  ctx.moveTo(W(me.pos.x), W(me.pos.z));
+  ctx.lineTo(W(me.pos.x - Math.sin(me.yaw) * 2), W(me.pos.z - Math.cos(me.yaw) * 2));
+  ctx.stroke();
+  document.getElementById('hud').textContent =
+    `tick ${server.world.tick} hash ${T.hashState(server.world)} ` +
+    `prediction error ${lastError.toFixed(3)}m hp ${me.hp} score ${server.world.scores.you || 0}`;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
