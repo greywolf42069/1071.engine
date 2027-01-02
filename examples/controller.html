@@ -1,0 +1,48 @@
+<!doctype html><meta charset=utf-8><title>1071.engine controller demo</title>
+<style>body{background:#111;color:#eee;font-family:monospace}canvas{background:#1a1a22;display:block}</style>
+<h2>controller demo (not a game)</h2>
+<p>Click canvas for pointer lock. WASD move, mouse look, Space jump,
+Shift sprint, Ctrl/C crouch, double-tap A/D/W/S dodge, 1-6 / wheel
+weapon slot, R reload, E use, click fire. Esc unlocks (inputs clear).</p>
+<canvas id=cv width=720 height=480></canvas><pre id=out></pre>
+<script src="../tick-core.js"></script>
+<script src="../controller.js"></script>
+<script>
+const T = Engine1071Tick, C = Engine1071Controller;
+const world = T.createWorld({ tickRate: 64, seed: 1071,
+  bounds: [-16, 16, -16, 16],
+  obstacles: [[-2, 0, -6, 2, 2, -4], [6, 0, 2, 8, 3, 8]] });
+T.spawn(world, { id: 'you', x: 0, z: 10, yaw: 0 });
+const ctl = C.createController({ sensitivity: C.sensFromCm360(34, 800) });
+let tick = 0, lastCmd = null, dodgeFlash = 0;
+C.attach(ctl, window, { getTick: () => tick,
+  onEvent: evs => evs.forEach(e => { if (e.type === 'dodge') dodgeFlash = 20; }) });
+cv.onclick = () => cv.requestPointerLock();
+document.addEventListener('pointerlockchange', () => {
+  ctl.pointerLocked = document.pointerLockElement === cv;
+  if (!ctl.pointerLocked) C.clearInputs(ctl);
+});
+const ctx = cv.getContext('2d');
+const W = v => 360 + v * 20, H = v => 240 + v * 20;
+setInterval(() => {
+  lastCmd = C.sample(ctl, tick, { viewTick: tick });
+  T.stepWorld(world, { you: lastCmd });
+  tick++;
+  const me = world.entities.get('you');
+  ctx.clearRect(0, 0, 720, 480);
+  ctx.strokeStyle = '#444'; ctx.strokeRect(W(-16), H(-16), 640, 640);
+  ctx.fillStyle = '#335';
+  world.obstacles.forEach(o => ctx.fillRect(W(o[0]), H(o[2]),
+    (o[3] - o[0]) * 20, (o[5] - o[2]) * 20));
+  const view = C.viewAngles(ctl);
+  ctx.strokeStyle = dodgeFlash-- > 0 ? '#ff0' : '#0f0';
+  ctx.beginPath(); ctx.moveTo(W(me.pos.x), H(me.pos.z));
+  ctx.lineTo(W(me.pos.x - Math.sin(view.yaw) * 3),
+             H(me.pos.z - Math.cos(view.yaw) * 3)); ctx.stroke();
+  ctx.fillStyle = me.crouching ? '#f80' : '#eee';
+  ctx.beginPath(); ctx.arc(W(me.pos.x), H(me.pos.z), 8, 0, 7); ctx.fill();
+  out.textContent = JSON.stringify({ tick, locked: ctl.pointerLocked,
+    pos: [me.pos.x, me.pos.y, me.pos.z].map(v => +v.toFixed(2)),
+    grounded: me.grounded, cmd: lastCmd }, null, 1);
+}, 1000 / 64);
+</script>

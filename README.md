@@ -2,9 +2,9 @@
 
 Browser game runtime extracted from [HEEL](https://heel-8711-hall.pluckyperch45.chatgpt.site), a psychological horror game made for the MDINU community.
 
-**0.12.0 · MIT · optional Three.js geometry helper**
+**0.13.0 · MIT · optional Three.js geometry helper**
 
-This SDK contains stereo positioning, input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. 0.8 added the multiplayer tick core, 0.9 added deterministic visibility, 0.10 added footfall surface audio, 0.11 added weapons, 0.12 adds match state and ROADMAP.md. Editor tools are future work.
+This SDK contains stereo positioning, input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. 0.8 added the multiplayer tick core, 0.9 added deterministic visibility, 0.10 added footfall surface audio, 0.11 added weapons, 0.12 added match state and ROADMAP.md, 0.13 adds controller input. Editor tools are future work.
 
 ## Run it
 
@@ -21,6 +21,7 @@ node tests/visibility.cjs
 node tests/footfall.cjs
 node tests/weapons.cjs
 node tests/match.cjs
+node tests/controller.cjs
 ```
 
 ## Integrate
@@ -171,3 +172,11 @@ Load match.js as a classic script, browser binding Engine1071Match, or require i
 Modes and sanitized config, join cap with auto-balance teams, ready check and countdown to live, rounds freeze/live/round-end/next. Damage with armor absorb and attribution, assist credit, kill frag/death/respawn, suicide penalty, friendly fire blocked or allowed, spawn protection. Frag limit and time limit end match with winner, team score and standings order, spawn pick farthest with team filter.
 
 Tests: node tests/match.cjs, 16 checks. Example: examples/match.html. Roadmap: ROADMAP.md.
+
+## Controller
+
+Load controller.js as a classic script, browser binding Engine1071Controller, or require it in Node. Zero dependencies, deterministic event script to tick-core command shape.
+
+WASD sampling with opposing keys cancel, key repeat not an edge, mouse look with pitch clamp and invertY, sensitivity helpers cm360 and zoom scale. Buttons fire jump crouch sprint reload use held state, weapon slots digit and wheel cycle wrap, double-tap dodge direction with cooldown, dodge key held move. Rebind steals code, import export roundtrip junk dropped. Gamepad deadzone analog move look per tick. Recoil view punch decays, command aim clean by default. Disabled and clearInputs nothing stuck, snapshot restore angles seq bindings, attach detach listeners with pointer lock gate.
+
+Tests: node tests/controller.cjs, 16 checks. Example: examples/controller.html.
