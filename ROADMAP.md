@@ -341,3 +341,11 @@ ready/countdown, reconnect tokens, bots-only fill, reliable and
 unreliable framing with ack/retransmit/dedupe, loopback hub, session
 rate limit, tests 17/17, `examples/lobby.html`.
 Order: gore events, then world format last.
+
+# Roadmap update — gore built
+Gore (0.16.0): event-replicated spray, wound and world decals pooled,
+capped and fading, jointed ragdoll with seeded impulse, dismember
+hooks full-only on head/limb overkill, intensity off/reduced/full
+with mature gate, frame-budget particle cap, server emit-only mode,
+snapshot/restore, tests 16/16, `examples/gore.html`.
+Order: world format last.

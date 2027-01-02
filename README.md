@@ -2,9 +2,9 @@
 
 Browser game runtime extracted from [HEEL](https://heel-8711-hall.pluckyperch45.chatgpt.site), a psychological horror game made for the MDINU community.
 
-**0.15.0 · MIT · optional Three.js geometry helper**
+**0.16.0 · MIT · optional Three.js geometry helper**
 
-This SDK contains stereo positioning, input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. 0.8 added the multiplayer tick core, 0.9 added deterministic visibility, 0.10 added footfall surface audio, 0.11 added weapons, 0.12 added match state and ROADMAP.md, 0.13 added controller input, 0.14 added bots and navigation, 0.15 adds lobby and transport framing. Editor tools are future work.
+This SDK contains stereo positioning, input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. 0.8 added the multiplayer tick core, 0.9 added deterministic visibility, 0.10 added footfall surface audio, 0.11 added weapons, 0.12 added match state and ROADMAP.md, 0.13 added controller input, 0.14 added bots and navigation, 0.15 added lobby and transport framing, 0.16 adds event-replicated gore. Editor tools are future work.
 
 ## Run it
 
@@ -24,6 +24,7 @@ node tests/match.cjs
 node tests/controller.cjs
 node tests/bots.cjs
 node tests/lobby.cjs
+node tests/gore.cjs
 ```
 
 ## Integrate
@@ -200,3 +201,11 @@ Load lobby.js as a classic script, browser binding Engine1071Lobby, or require i
 12-player room codes with unambiguous alphabet, team auto-balance, spectator overflow, host migration human first, reconnect tokens with expiry, bots-only fill, ready and countdown gate, settings and kick host-only. Message framing with type allowlist and size cap, reliable channel with sequence, ack, dedupe and retransmit, unreliable latest-wins stale drop, loopback hub for tests, per-client session rate limit. Snapshot strips reconnect tokens.
 
 Tests: node tests/lobby.cjs, 17 checks. Example: examples/lobby.html. Not included: real socket server, accounts, ranked matchmaking, NAT or TURN, delta snapshots.
+
+## Gore
+
+Load gore.js as a classic script, browser binding Engine1071Gore, or require it in Node. Zero dependencies, procedural only, no assets. Damage-localized gore replicated as events, not state: the server damage event is the only wire traffic, clients derive identical spray, decals and ragdoll deterministically from hash seed and tick timers. Intensity never changes hit registration or simulation.
+
+Intensity off, reduced, full, with full clamped to reduced without mature confirmation. Sanitized damage input emits spray and wound events, ragdoll on lethal, dismember hook full only on head or limb overkill. Server emit-only mode available. Deterministic cone spray, pooled world decals oldest-evicted with fade, wounds per entity cleared on respawn, jointed-point ragdoll with seeded impulse and floor rest, frame-budget particle cap, snapshot and restore with caps re-enforced.
+
+Tests: node tests/gore.cjs, 16 checks. Example: examples/gore.html.

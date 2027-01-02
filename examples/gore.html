@@ -1,0 +1,61 @@
+<!doctype html><meta charset="utf-8"><title>1071.engine gore</title>
+<style>body{background:#111;color:#ddd;font:14px monospace}canvas{background:#1a1a22;display:block}</style>
+<h3>gore — click target to shoot (head = top), R respawn, 1/2/3 intensity off/reduced/full</h3>
+<p id="hud"></p><canvas id="c" width="900" height="420"></canvas>
+<script src="../gore.js"></script>
+<script>
+const g = Engine1071Gore.createGore({ intensity:'full', matureConfirmed:true, tickRate:64 });
+const ctx = document.getElementById('c').getContext('2d');
+let tick = 0, hp = 100, dead = false;
+const TX = 620, FLOOR = 380; // target feet, px; world 1m = 110px, floor y=0
+const toPx = (x,y) => [TX + x*110, FLOOR - y*110];
+document.getElementById('c').onclick = e => {
+  if (dead) return;
+  const r = e.target.getBoundingClientRect(), mx = e.clientX-r.left, my = e.clientY-r.top;
+  const wy = (FLOOR-my)/110, zone = wy > 1.45 ? 'head' : wy < 0.6 ? 'limb' : 'torso';
+  const damage = zone==='head' ? 90 : zone==='limb' ? 22 : 34;
+  hp -= damage;
+  Engine1071Gore.onDamage(g, { targetId:'target', attackerId:'you', damage, zone,
+    point:{x:0,y:Math.max(0.1,wy),z:0}, dir:{x:1,y:0.05,z:0}, tick,
+    weapon:'rifle', lethal: hp<=0, overkill: Math.max(0,-hp) },
+    { worldPoint:{x:0.4,y:0.01,z:0} });
+  if (hp <= 0) dead = true;
+};
+addEventListener('keydown', e => {
+  if (e.key==='r'||e.key==='R'){ hp=100; dead=false; Engine1071Gore.clearEntity(g,'target'); }
+  const lvl = {'1':'off','2':'reduced','3':'full'}[e.key];
+  if (lvl) Engine1071Gore.setIntensity(g, lvl, { matureConfirmed:true });
+});
+function frame(){
+  tick++; Engine1071Gore.step(g, tick);
+  ctx.clearRect(0,0,900,420);
+  ctx.fillStyle='#333'; ctx.fillRect(0,FLOOR,900,40);
+  for (const d of g.decals){ const [x,y]=toPx(d.point.x,0.02);
+    ctx.fillStyle=`rgba(140,10,20,${Engine1071Gore.decalOpacityAt(g,d,tick)})`;
+    ctx.beginPath(); ctx.ellipse(x,y,d.radius*160,d.radius*45,d.rot,0,7); ctx.fill(); }
+  ctx.strokeStyle='#8cf'; ctx.lineWidth=3;
+  if (!dead){ // standing capsule + wound marks
+    ctx.strokeRect(TX-20,FLOOR-190,40,190);
+    ctx.beginPath(); ctx.arc(TX,FLOOR-175,16,0,7); ctx.stroke();
+    ctx.fillStyle='rgba(180,20,30,.8)';
+    for (const w of Engine1071Gore.woundsFor(g,'target')){
+      const [x,y]=toPx(w.point.x,w.point.y);
+      ctx.beginPath(); ctx.arc(x,y,w.radius*110,0,7); ctx.fill(); }
+  }
+  for (const c of g.corpses){ ctx.strokeStyle='#fc8';
+    for (const b of c.bones){ const a=c.joints[b.a], d=c.joints[b.b];
+      const [x1,y1]=toPx(a.x,a.y), [x2,y2]=toPx(d.x,d.y);
+      ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); }
+    for (const name of Engine1071Gore.JOINTS){ const j=c.joints[name];
+      const [x,y]=toPx(j.x,j.y); ctx.fillStyle='#fc8'; ctx.fillRect(x-2,y-2,4,4); } }
+  ctx.fillStyle='#c1122a';
+  for (const p of g.particles){ const [x,y]=toPx(p.x,p.y);
+    ctx.fillRect(x,y,Math.max(2,p.size*110),Math.max(2,p.size*110)); }
+  document.getElementById('hud').textContent =
+    `hp ${Math.max(0,hp)} intensity ${Engine1071Gore.effectiveIntensity(g)} ` +
+    `particles ${g.particles.length}/${g.maxParticles} decals ${g.decals.length} ` +
+    `corpses ${g.corpses.length} dismembers ${g.stats.dismembers}`;
+  requestAnimationFrame(frame);
+}
+frame();
+</script>
