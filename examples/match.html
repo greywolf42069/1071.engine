@@ -1,0 +1,11 @@
+<!doctype html><meta charset=utf-8><title>1071.engine match demo</title>
+<style>body{background:#111;color:#eee;font-family:monospace}button{margin:4px}</style>
+<h2>match demo (not a game)</h2><div id=out></div>
+<button onclick="shoot('a','b')">a shoots b</button><button onclick="shoot('b','a')">b shoots a</button>
+<script src="../match.js"></script><script>
+const M=Engine1071Match,m=M.createMatch({mode:'ffa',countdownSec:0,spawnProtectionSec:0,fragLimit:3,respawnSec:1});
+M.join(m,'a');M.join(m,'b');let tick=0,log=M.start(m,0);
+function render(){out.innerHTML='<pre>'+JSON.stringify({phase:m.phase,tick,standings:M.standings(m),log:log.slice(-5)},null,1)+'</pre>'}
+function shoot(x,y){tick+=10;log=log.concat(M.update(m,tick),M.applyDamage(m,{attackerId:x,targetId:y,damage:60,weapon:'rifle',tick}));render()}
+render();
+</script>
