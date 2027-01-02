@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<!-- 1071.engine 0.8 bots/nav proof harness (SDK demo, not a game).
+     Top-down greybox arena: you (white) vs five bots (pink) running on
+     the real tick-core world. Bots perceive through the visibility
+     module, path over a nav grid built from the same boxes, and emit
+     ordinary input commands — no demo-only movement code. WASD moves,
+     mouse aims, click/hold fires, N toggles the nav overlay, P paths.
+     Open locally after cloning; no server or assets needed. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>1071.engine — bots / nav harness</title>
+<style>
+  body { background: #111; color: #ddd; font: 14px monospace; margin: 16px; }
+  canvas { background: #1a1a22; display: block; cursor: crosshair; }
+  label { margin-right: 14px; }
+</style>
+</head>
+<body>
+<p>1071.engine bots harness — WASD move, mouse aim, hold click to fire.
+   <label><input type="checkbox" id="navToggle" checked> nav grid (N)</label>
+   <label><input type="checkbox" id="pathToggle" checked> bot paths (P)</label>
+   <span id="hud"></span></p>
+<canvas id="cv" width="900" height="700"></canvas>
+<script src="../visibility.js"></script>
+<script src="../tick-core.js"></script>
+<script src="../bots.js"></script>
+<script>
+'use strict';
+var V = window.Engine1071Visibility;
+var T = window.Engine1071Tick;
+var B = window.Engine1071Bots;
+var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+var hud = document.getElementById('hud');
+var navToggle = document.getElementById('navToggle');
+var pathToggle = document.getElementById('pathToggle');
+
+// Greybox arena, boxes [minX,minY,minZ,maxX,maxY,maxZ]. Bounds x[-18,18]
+// z[-14,14]; walls leave gaps the nav grid must route through.
+var BOUNDS = [-18, -14, 18, 14]; // nav bounds [minX,minZ,maxX,maxZ]
+var boxes = [
+  [-6, 0, -14, -5, 3, -3], [-6, 0, 2, -5, 3, 14],   // west wall, gap z[-3,2]
+  [5, 0, -14, 6, 3, -6], [5, 0, -1, 6, 3, 14],      // east wall, gap z[-6,-1]
+  [-2, 0, -2, 2, 3, 2],                              // centre block
+  [-13, 0, 6, -9, 3, 7], [9, 0, -9, 13, 3, -8],     // side walls
+  [-13, 0, -9, -12, 3, -5], [12, 0, 5, 13, 3, 9],   // pillars
+  [-2, 0, 9, 2, 1.2, 10], [-2, 0, -11, 2, 1.2, -10] // low cover
+];
+var nav = B.buildNavGrid({ bounds: BOUNDS, cellSize: 1, boxes: boxes, radius: 0.35 });
+
+var world = T.createWorld({ tickRate: 64, seed: 1071,
+  bounds: [-18, 18, -14, 14], obstacles: boxes, respawnSec: 2 });
+T.spawn(world, { id: 'you', team: 0, x: -15, z: 0, yaw: -Math.PI / 2 });
+
+var SKILLS = ['rookie', 'regular', 'regular', 'veteran', 'elite'];
+var SPAWNS = [[15, -10], [15, 10], [10, 0], [0, -11], [0, 12]];
+var team = B.createBotTeam(SKILLS.map(function (skill, i) {
+  return { id: 'bot' + i, skill: skill, seed: 1071 + i * 17, team: 1 };
+}));
+team.bots.forEach(function (bot, i) {
+  T.spawn(world, { id: bot.id, team: 1, x: SPAWNS[i][0], z: SPAWNS[i][1],
+    yaw: Math.PI / 2 });
+});
+var botById = {};
+team.bots.forEach(function (bot) { botById[bot.id] = bot; });
+
+var SCALE = 24, CX = cv.width / 2, CY = cv.height / 2;
+function sx(x) { return CX + x * SCALE; }
+function sz(z) { return CY + z * SCALE; }
+
+var keys = {}, mouse = { x: CX + 100, y: CY, down: false };
+addEventListener('keydown', function (e) {
+  keys[e.key.toLowerCase()] = true;
+  if (e.key.toLowerCase() === 'n') navToggle.checked = !navToggle.checked;
+  if (e.key.toLowerCase() === 'p') pathToggle.checked = !pathToggle.checked;
+});
+addEventListener('keyup', function (e) { keys[e.key.toLowerCase()] = false; });
+cv.addEventListener('mousemove', function (e) {
+  var r = cv.getBoundingClientRect();
+  mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top;
+});
+cv.addEventListener('mousedown', function () { mouse.down = true; });
+addEventListener('mouseup', function () { mouse.down = false; });
+
+var playerSeq = 0, tracers = [];
+function playerCommand() {
+  var me = world.entities.get('you');
+  var mx = (mouse.x - CX) / SCALE, mz = (mouse.y - CY) / SCALE;
+  var yaw = Math.atan2(-(mx - me.pos.x), -(mz - me.pos.z));
+  var dx = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
+  var dz = (keys.s ? 1 : 0) - (keys.w ? 1 : 0);
+  var mag = Math.hypot(dx, dz) || 1;
+  dx /= mag; dz /= mag;
+  // World move dir -> moveX/moveZ relative to aim yaw (same math bots use).
+  var fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  var rx = Math.cos(yaw), rz = -Math.sin(yaw);
+  return { seq: playerSeq++, tick: world.tick, subTick: 0,
+    moveX: dx * rx + dz * rz, moveZ: dx * fx + dz * fz,
+    yaw: yaw, pitch: 0,
+    buttons: { fire: mouse.down, jump: !!keys[' '], crouch: false },
+    viewTick: world.tick };
+}
+
+function perception() {
+  var entities = [];
+  world.entities.forEach(function (e) {
+    entities.push({ id: e.id, team: e.team, alive: e.alive, hp: e.hp,
+      height: e.height, pos: { x: e.pos.x, y: e.pos.y, z: e.pos.z } });
+  });
+  var me = world.entities.get('you');
+  return { entities: entities, boxes: boxes, nav: nav, visibility: V,
+    goal: { id: 'you', pos: { x: me.pos.x, y: 0, z: me.pos.z } } };
+}
+
+function step() {
+  var inputs = B.updateMany(team, perception(), world.tick);
+  inputs.you = playerCommand();
+  var events = T.stepWorld(world, inputs);
+  events.forEach(function (ev) {
+    if (ev.type === 'fire' || ev.type === 'damage') {
+      var shooter = world.entities.get(ev.shooter);
+      if (shooter && ev.point)
+        tracers.push({ x1: shooter.pos.x, z1: shooter.pos.z,
+          x2: ev.point.x, z2: ev.point.z, ttl: 5,
+          hit: ev.type === 'damage' });
+    }
+    if (ev.type === 'damage' && botById[ev.target]) {
+      var from = world.entities.get(ev.shooter);
+      B.notifyDamage(botById[ev.target], world.tick,
+        from ? from.pos : null, ev.shooter);
+    }
+  });
+}
+
+function draw() {
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  if (navToggle.checked) {
+    for (var cz = 0; cz < nav.rows; cz++) {
+      for (var cx = 0; cx < nav.cols; cx++) {
+        var w = B.cellToWorld(nav, cx, cz);
+        if (B.isWalkableCell(nav, cx, cz)) {
+          ctx.fillStyle = 'rgba(90,200,140,0.16)';
+          ctx.fillRect(sx(w.x) - 2, sz(w.z) - 2, 4, 4);
+        } else {
+          ctx.fillStyle = 'rgba(220,70,70,0.20)';
+          ctx.fillRect(sx(w.x - nav.cellSize / 2), sz(w.z - nav.cellSize / 2),
+            nav.cellSize * SCALE, nav.cellSize * SCALE);
+        }
+      }
+    }
+  }
+  ctx.fillStyle = '#3a3f52';
+  boxes.forEach(function (b) {
+    ctx.fillRect(sx(b[0]), sz(b[2]), (b[3] - b[0]) * SCALE, (b[5] - b[2]) * SCALE);
+  });
+  if (pathToggle.checked) {
+    ctx.strokeStyle = 'rgba(255,140,190,0.45)';
+    ctx.lineWidth = 1.5;
+    team.bots.forEach(function (bot) {
+      var e = world.entities.get(bot.id);
+      if (!e.alive || !bot.path || !bot.path.length) return;
+      ctx.beginPath();
+      ctx.moveTo(sx(e.pos.x), sz(e.pos.z));
+      for (var i = bot.pathIndex; i < bot.path.length; i++)
+        ctx.lineTo(sx(bot.path[i].x), sz(bot.path[i].z));
+      ctx.stroke();
+    });
+  }
+  tracers = tracers.filter(function (t) { return --t.ttl > 0; });
+  tracers.forEach(function (t) {
+    ctx.strokeStyle = t.hit ? 'rgba(255,220,120,0.9)' : 'rgba(255,255,255,0.35)';
+    ctx.beginPath(); ctx.moveTo(sx(t.x1), sz(t.z1));
+    ctx.lineTo(sx(t.x2), sz(t.z2)); ctx.stroke();
+  });
+  world.entities.forEach(function (e) {
+    if (!e.alive) return;
+    var isYou = e.id === 'you';
+    ctx.fillStyle = isYou ? '#f2f2f2' : '#ff8cbe'; // Dinu pink
+    ctx.beginPath();
+    ctx.arc(sx(e.pos.x), sz(e.pos.z), 0.35 * SCALE, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = isYou ? '#222' : '#7a1f4d';
+    ctx.beginPath();
+    ctx.moveTo(sx(e.pos.x), sz(e.pos.z));
+    ctx.lineTo(sx(e.pos.x - Math.sin(e.yaw) * 0.9),
+               sz(e.pos.z - Math.cos(e.yaw) * 0.9));
+    ctx.stroke();
+    // hp bar + label
+    ctx.fillStyle = '#222';
+    ctx.fillRect(sx(e.pos.x) - 14, sz(e.pos.z) - 20, 28, 4);
+    ctx.fillStyle = e.hp > 35 ? '#7dd87d' : '#e05a5a';
+    ctx.fillRect(sx(e.pos.x) - 14, sz(e.pos.z) - 20, 28 * Math.max(e.hp, 0) / 100, 4);
+    ctx.fillStyle = '#ccc';
+    ctx.font = '10px monospace';
+    ctx.textAlign = 'center';
+    var label = isYou ? 'you' : botById[e.id].skill + ' · ' + botById[e.id].state;
+    ctx.fillText(label, sx(e.pos.x), sz(e.pos.z) + 22);
+  });
+  var me = world.entities.get('you');
+  hud.textContent = 'tick ' + world.tick + ' · your hp ' +
+    Math.max(me.hp, 0) + (me.alive ? '' : ' (respawning)') +
+    ' · frags you ' + (world.scores.you || 0) + ' / bots ' +
+    team.bots.reduce(function (s, b) { return s + (world.scores[b.id] || 0); }, 0);
+}
+
+// Fixed 64tps sim decoupled from render, backlog dropped (no spiral).
+var last = performance.now(), acc = 0;
+function frame(now) {
+  acc += Math.min(now - last, 250); last = now;
+  var steps = 0;
+  while (acc >= 1000 / 64 && steps < 8) { step(); acc -= 1000 / 64; steps++; }
+  if (steps === 8) acc = 0;
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

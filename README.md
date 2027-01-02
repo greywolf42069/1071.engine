@@ -2,9 +2,9 @@
 
 Browser game runtime extracted from [HEEL](https://heel-8711-hall.pluckyperch45.chatgpt.site), a psychological horror game made for the MDINU community.
 
-**0.13.0 · MIT · optional Three.js geometry helper**
+**0.14.0 · MIT · optional Three.js geometry helper**
 
-This SDK contains stereo positioning, input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. 0.8 added the multiplayer tick core, 0.9 added deterministic visibility, 0.10 added footfall surface audio, 0.11 added weapons, 0.12 added match state and ROADMAP.md, 0.13 adds controller input. Editor tools are future work.
+This SDK contains stereo positioning, input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. 0.8 added the multiplayer tick core, 0.9 added deterministic visibility, 0.10 added footfall surface audio, 0.11 added weapons, 0.12 added match state and ROADMAP.md, 0.13 added controller input, 0.14 adds bots and navigation. Editor tools are future work.
 
 ## Run it
 
@@ -22,6 +22,7 @@ node tests/footfall.cjs
 node tests/weapons.cjs
 node tests/match.cjs
 node tests/controller.cjs
+node tests/bots.cjs
 ```
 
 ## Integrate
@@ -180,3 +181,13 @@ Load controller.js as a classic script, browser binding Engine1071Controller, or
 WASD sampling with opposing keys cancel, key repeat not an edge, mouse look with pitch clamp and invertY, sensitivity helpers cm360 and zoom scale. Buttons fire jump crouch sprint reload use held state, weapon slots digit and wheel cycle wrap, double-tap dodge direction with cooldown, dodge key held move. Rebind steals code, import export roundtrip junk dropped. Gamepad deadzone analog move look per tick. Recoil view punch decays, command aim clean by default. Disabled and clearInputs nothing stuck, snapshot restore angles seq bindings, attach detach listeners with pointer lock gate.
 
 Tests: node tests/controller.cjs, 16 checks. Example: examples/controller.html.
+
+## Bots and navigation
+
+Load bots.js as a classic script, browser binding Engine1071Bots, or require it in Node. Zero dependencies, deterministic seeded behavior, snapshot restore identical continuation.
+
+Grid rasterizes obstacles with clearance inflation, world cell conversions roundtrip. A star pathfinding straight compress, around walls through gaps, never cuts corners diagonally, unreachable null, goal inside obstacle snaps walkable, LOS smoothing reduces waypoints. Waypoint graph LOS edges only.
+
+Skill presets monotonic, numeric skill interpolates with clamps. Acquire ignores teammate dead behind wall behind FOV, reaction delay then burst fire pattern, aim converges within turn rate, strafe flips on period and damage notify, path following, stuck detection jump repath, lost target hunts last known without firing. Commands pass tick-core sanitize, dead neutral, team updateMany sorted shared perception.
+
+Tests: node tests/bots.cjs, 20 checks. Example: examples/bots.html.
