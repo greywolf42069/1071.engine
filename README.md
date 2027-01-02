@@ -2,9 +2,9 @@
 
 Browser game runtime extracted from [HEEL](https://heel-8711-hall.pluckyperch45.chatgpt.site), a psychological horror game made for the MDINU community.
 
-**0.10.0 · MIT · optional Three.js geometry helper**
+**0.11.0 · MIT · optional Three.js geometry helper**
 
-This SDK contains stereo positioning, input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. 0.8 added the multiplayer tick core, 0.9 added deterministic visibility, 0.10 adds footfall surface audio. Editor tools are future work.
+This SDK contains stereo positioning, input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. 0.8 added the multiplayer tick core, 0.9 added deterministic visibility, 0.10 added footfall surface audio, 0.11 adds weapons. Editor tools are future work.
 
 ## Run it
 
@@ -19,6 +19,7 @@ node tests/tick.cjs
 node examples/proof-harness.cjs
 node tests/visibility.cjs
 node tests/footfall.cjs
+node tests/weapons.cjs
 ```
 
 ## Integrate
@@ -153,3 +154,11 @@ surfaceAt picks the highest surface under the feet within drop tolerance, so sta
 cueForListener applies distance attenuation, radius cutoff, stereo pan, and self silence. With visibility loaded, occlusion through walls muffles gain and lowpass, so a player behind a corner sounds buried, not just quieter. audibleSet filters per listener interest, the server only sends footstep cues a client can actually hear.
 
 Tests: node tests/footfall.cjs, 13 checks including determinism, material change mid walk, occlusion integration. Example: examples/footfall.html.
+
+## Weapons
+
+Load weapons.js as a classic script, browser binding Engine1071Weapons, or require it in Node. Zero dependencies, deterministic spread from seeded state, snapshot and restore JSON roundtrip.
+
+Presets plus custom registry with sanitized clamped definitions. Loadouts filter unknown weapons. tryFire enforces cooldown and ammo, emits dry-fire events, spread grows moving and airborne, shrinks crouched. Hitscan resolves through visibility: wall block, self ignore, headshot zone damage by pitch, damage falloff by range and zone. Reload timer refills from reserve and blocks fire, weapon switch timer cancels reload and resets recoil, recoil accumulates and decays. Projectiles spawn, step, direct impact and splash, splash blocked by walls, expire by life. addAmmo for pickups.
+
+Tests: node tests/weapons.cjs, 15 checks including 200 shot determinism hash. Example: examples/weapons.html.

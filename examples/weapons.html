@@ -1,0 +1,108 @@
+<!doctype html>
+<!-- 1071.engine weapons demo: top-down firing range. Mouse aim, click/hold
+     fire, 1-6 switch weapon, R reload, WASD move (spread grows moving).
+     Hitscan pellets resolve via visibility.cast; rockets step via
+     stepProjectiles with splash. Proof harness only, not a game. -->
+<meta charset="utf-8"><title>1071.engine — weapons</title>
+<style>body{background:#111;color:#ddd;font:14px monospace}canvas{background:#1a1a22}</style>
+<canvas id="c" width="720" height="480"></canvas>
+<div id="hud">mouse aim · click fire · 1 pistol 2 rifle 3 smg 4 shotgun 5 sniper 6 rocket · R reload · WASD move</div>
+<script src="../visibility.js"></script>
+<script src="../weapons.js"></script>
+<script>
+'use strict';
+const W = Engine1071Weapons, V = Engine1071Visibility;
+const NAMES = ['pistol','rifle','smg','shotgun','sniper','rocket'];
+const lo = W.createLoadout({ entityId:'me', weapons:NAMES, current:'rifle' });
+const me = { x:0, z:8 };
+const targets = [
+  { id:'bot1', pos:{x:-6,y:0,z:-8}, radius:0.4, height:1.8, hp:100 },
+  { id:'bot2', pos:{x:0,y:0,z:-12}, radius:0.4, height:1.8, hp:100 },
+  { id:'bot3', pos:{x:7,y:0,z:-6}, radius:0.4, height:1.8, hp:100 }];
+const boxes = [{ id:'wall', box:[-2,0,-4,2,3,-3.8] }];
+const keys = {}; let mouse = {x:360,y:100,down:false}, tick = 0, last = '—';
+let tracers = [], projs = [], flashes = [];
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  const i = '123456'.indexOf(e.key);
+  if (i >= 0) { const ev = W.switchTo(lo, NAMES[i], tick, 64); if (ev) last = 'switch → ' + ev.to; }
+  if (e.key.toLowerCase() === 'r') { const ev = W.startReload(lo, tick, 64); if (ev) last = 'reloading…'; }
+});
+addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+cv.onmousemove = e => { const r = cv.getBoundingClientRect();
+  mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; };
+cv.onmousedown = () => mouse.down = true;
+addEventListener('mouseup', () => mouse.down = false);
+const sx = x => 360 + x * 18, sz = z => 300 + z * 18;
+function frame() {
+  tick++;
+  W.update(lo, tick).forEach(ev => last = ev.type + ' ' + (ev.weapon || ''));
+  const speed = 4 / 64;
+  let mx = (keys['d']?1:0) - (keys['a']?1:0), mz = (keys['s']?1:0) - (keys['w']?1:0);
+  me.x += mx * speed; me.z += mz * speed;
+  const aimX = (mouse.x - 360) / 18, aimZ = (mouse.y - 300) / 18;
+  const yaw = Math.atan2(-(aimX - me.x), -(aimZ - me.z));
+  const def = W.currentDef(lo);
+  if (mouse.down && (def.auto || !frame.held)) {
+    const ev = W.tryFire(lo, { tick, tickRate:64,
+      origin:{x:me.x, y:1.6, z:me.z}, yaw, pitch:0,
+      move01: Math.hypot(mx, mz) ? 1 : 0,
+      scene:{ boxes, capsules:targets.filter(t => t.hp > 0) }, visibility:V });
+    if (ev) {
+      last = ev.type + ' ' + ev.weapon + (ev.ammo != null ? ' ammo ' + ev.ammo + '/' + ev.reserve : '');
+      (ev.pellets || []).forEach(p => {
+        if (p.projectile) projs.push(p.projectile);
+        else if (p.hit) {
+          tracers.push({ x1:me.x, z1:me.z, x2:p.hit.point.x, z2:p.hit.point.z, ttl:6 });
+          if (p.hit.kind === 'capsule') {
+            const t = targets.find(t => t.id === p.hit.id);
+            if (t) { t.hp -= p.hit.damage; last += ' hit ' + t.id + ' ' + p.hit.zone + ' -' + p.hit.damage; }
+          }
+        } else tracers.push({ x1:me.x, z1:me.z,
+          x2:me.x + p.dir.x * 30, z2:me.z + p.dir.z * 30, ttl:6 });
+      });
+    }
+  }
+  frame.held = mouse.down;
+  const stepped = W.stepProjectiles(projs, { tick, tickRate:64, visibility:V,
+    scene:{ boxes, capsules:targets.filter(t => t.hp > 0) } });
+  projs = stepped.alive;
+  stepped.events.forEach(ev => {
+    if (ev.type !== 'impact') return;
+    flashes.push({ x:ev.point.x, z:ev.point.z, ttl:14 });
+    ev.damage.forEach(d => { const t = targets.find(t => t.id === d.targetId);
+      if (t) t.hp -= d.damage; });
+    last = 'impact ' + ev.damage.map(d => d.targetId + ' -' + d.damage).join(' ');
+  });
+  targets.forEach(t => { if (t.hp <= 0) { t.hp = 100; last += ' · ' + t.id + ' respawned'; } });
+
+  g.clearRect(0, 0, 720, 480);
+  g.fillStyle = '#444'; boxes.forEach(b =>
+    g.fillRect(sx(b.box[0]), sz(b.box[2]), (b.box[3]-b.box[0])*18, (b.box[5]-b.box[2])*18));
+  tracers = tracers.filter(t => --t.ttl > 0);
+  g.strokeStyle = '#ff8'; g.beginPath();
+  tracers.forEach(t => { g.moveTo(sx(t.x1), sz(t.z1)); g.lineTo(sx(t.x2), sz(t.z2)); });
+  g.stroke();
+  flashes = flashes.filter(f => --f.ttl > 0);
+  g.fillStyle = 'rgba(255,120,40,.6)';
+  flashes.forEach(f => { g.beginPath(); g.arc(sx(f.x), sz(f.z), 4.5*18*(f.ttl/14), 0, 7); g.fill(); });
+  g.fillStyle = '#fc6';
+  projs.forEach(p => { g.beginPath(); g.arc(sx(p.pos.x), sz(p.pos.z), 4, 0, 7); g.fill(); });
+  targets.forEach(t => {
+    g.fillStyle = '#c44'; g.beginPath(); g.arc(sx(t.pos.x), sz(t.pos.z), 8, 0, 7); g.fill();
+    g.fillStyle = '#ddd'; g.fillText(t.id + ' ' + t.hp, sx(t.pos.x)-18, sz(t.pos.z)-14);
+  });
+  g.fillStyle = '#6cf'; g.beginPath(); g.arc(sx(me.x), sz(me.z), 8, 0, 7); g.fill();
+  g.strokeStyle = '#6cf'; g.beginPath(); g.moveTo(sx(me.x), sz(me.z));
+  g.lineTo(sx(me.x) - Math.sin(yaw)*26, sz(me.z) - Math.cos(yaw)*26); g.stroke();
+  const slot = lo.slots[lo.current];
+  document.getElementById('hud').textContent =
+    lo.current + ' ' + slot.ammo + '/' + slot.reserve +
+    ' · spread ' + W.spreadFor(def, { move01: Math.hypot(mx,mz)?1:0 }).toFixed(3) +
+    ' rad · recoil ' + lo.recoilPitch.toFixed(3) + ' · ' + last +
+    '  |  1-6 switch · R reload · WASD · click fire';
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
