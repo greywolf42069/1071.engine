@@ -349,3 +349,13 @@ hooks full-only on head/limb overkill, intensity off/reduced/full
 with mature gate, frame-budget particle cap, server emit-only mode,
 snapshot/restore, tests 16/16, `examples/gore.html`.
 Order: world format last.
+
+# Roadmap update — world format built, module list complete
+World (0.17.0): 1071.world v1 JSON brushes, spawns, pickups,
+triggers, waypoints, lights, normalize and validate never-throws
+with errors and warnings, canonical serialize and parse,
+order-independent FNV hash for lobby map check, editor-lite builder,
+compileMap feeding tick, visibility, footfall, match and bots shapes,
+greyboxArena proof map, tests 20/20, `examples/world.html`.
+Last module on the order. Remaining: integration packaging, then
+hosting and publish gates.

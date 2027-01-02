@@ -1,0 +1,72 @@
+<!doctype html><meta charset="utf-8"><title>1071.engine world format</title>
+<style>body{background:#111;color:#ddd;font:14px monospace}canvas{background:#1a1a22;display:block}
+textarea{width:900px;height:120px;background:#181820;color:#cde}button{background:#263;color:#efe;border:0;padding:6px 12px}</style>
+<h3>world — greybox arena from one JSON map; click canvas to add a brush, E export, I import</h3>
+<p id="hud"></p><canvas id="c" width="900" height="560"></canvas>
+<p><button id="exp">export JSON</button> <button id="imp">import JSON</button>
+<button id="reset">reset arena</button></p>
+<textarea id="io" spellcheck="false"></textarea>
+<script src="../world.js"></script>
+<script>
+let map = Engine1071World.greyboxArena(), seq = 0;
+const ctx = document.getElementById('c').getContext('2d');
+const S = 10, OX = 450, OZ = 280; // 1m = 10px, top-down x/z
+const px = (x, z) => [OX + x * S, OZ + z * S];
+const MAT = { concrete:'#556', metal:'#789', wood:'#865', glass:'rgba(140,220,255,.45)' };
+function draw() {
+  ctx.clearRect(0, 0, 900, 560);
+  const c = Engine1071World.compileMap(map);
+  for (const t of map.triggers) {
+    const [x, y] = px(t.box.min.x, t.box.min.z);
+    ctx.strokeStyle = t.kind === 'damage' ? '#f66' : '#fc6';
+    ctx.strokeRect(x, y, (t.box.max.x - t.box.min.x) * S, (t.box.max.z - t.box.min.z) * S);
+    ctx.fillStyle = ctx.strokeStyle; ctx.fillText(t.id, x + 3, y + 12);
+  }
+  for (const b of map.brushes) {
+    if (!b.visible) continue;
+    const [x, y] = px(b.box.min.x, b.box.min.z);
+    ctx.fillStyle = MAT[b.material] || '#555';
+    ctx.fillRect(x, y, (b.box.max.x - b.box.min.x) * S, (b.box.max.z - b.box.min.z) * S);
+  }
+  for (const s of map.spawns) {
+    const [x, y] = px(s.pos.x, s.pos.z);
+    ctx.fillStyle = s.team === 0 ? '#6cf' : s.team === 1 ? '#f96' : '#ddd';
+    ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.fill();
+    ctx.strokeStyle = ctx.fillStyle; ctx.beginPath(); ctx.moveTo(x, y);
+    ctx.lineTo(x - Math.sin(s.yaw) * 16, y - Math.cos(s.yaw) * 16); ctx.stroke();
+  }
+  ctx.fillStyle = '#6f6';
+  for (const p of map.pickups) {
+    const [x, y] = px(p.pos.x, p.pos.z);
+    ctx.fillRect(x - 4, y - 4, 8, 8); ctx.fillText(p.kind, x + 7, y + 3);
+  }
+  const v = Engine1071World.validateMap(map), st = Engine1071World.stats(map);
+  document.getElementById('hud').textContent =
+    `${st.name} hash ${st.hash} valid=${v.ok} brushes=${st.brushes} spawns=${st.spawns} ` +
+    `pickups=${st.pickups} triggers=${st.triggers} compiled obstacles=${c.tick.obstacles.length} ` +
+    `warnings=${v.warnings.join(',') || 'none'}`;
+}
+document.getElementById('c').onclick = e => {
+  const r = e.target.getBoundingClientRect();
+  const x = Math.round((e.clientX - r.left - OX) / S), z = Math.round((e.clientY - r.top - OZ) / S);
+  Engine1071World.addBrush(map, { id: 'brush-' + (++seq),
+    box: [x - 1, 0, z - 1, x + 1, 2, z + 1], material: 'wood' });
+  draw();
+};
+const io = document.getElementById('io');
+function doExport() { io.value = Engine1071World.serializeMap(map, { pretty: true }); }
+function doImport() {
+  const p = Engine1071World.parseMap(io.value);
+  if (p.map) { map = p.map; draw(); }
+  if (!p.ok) document.getElementById('hud').textContent = 'import errors: ' + p.errors.join('; ');
+}
+document.getElementById('exp').onclick = doExport;
+document.getElementById('imp').onclick = doImport;
+document.getElementById('reset').onclick = () => { map = Engine1071World.greyboxArena(); draw(); };
+addEventListener('keydown', e => {
+  if (e.target === io) return;
+  if (e.key === 'e' || e.key === 'E') doExport();
+  if (e.key === 'i' || e.key === 'I') doImport();
+});
+doExport(); draw();
+</script>
