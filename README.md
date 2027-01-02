@@ -2,9 +2,9 @@
 
 Browser game runtime extracted from [HEEL](https://heel-8711-hall.pluckyperch45.chatgpt.site), a psychological horror game made for the MDINU community.
 
-**0.14.0 · MIT · optional Three.js geometry helper**
+**0.15.0 · MIT · optional Three.js geometry helper**
 
-This SDK contains stereo positioning, input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. 0.8 added the multiplayer tick core, 0.9 added deterministic visibility, 0.10 added footfall surface audio, 0.11 added weapons, 0.12 added match state and ROADMAP.md, 0.13 added controller input, 0.14 adds bots and navigation. Editor tools are future work.
+This SDK contains stereo positioning, input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. 0.8 added the multiplayer tick core, 0.9 added deterministic visibility, 0.10 added footfall surface audio, 0.11 added weapons, 0.12 added match state and ROADMAP.md, 0.13 added controller input, 0.14 added bots and navigation, 0.15 adds lobby and transport framing. Editor tools are future work.
 
 ## Run it
 
@@ -23,6 +23,7 @@ node tests/weapons.cjs
 node tests/match.cjs
 node tests/controller.cjs
 node tests/bots.cjs
+node tests/lobby.cjs
 ```
 
 ## Integrate
@@ -191,3 +192,11 @@ Grid rasterizes obstacles with clearance inflation, world cell conversions round
 Skill presets monotonic, numeric skill interpolates with clamps. Acquire ignores teammate dead behind wall behind FOV, reaction delay then burst fire pattern, aim converges within turn rate, strafe flips on period and damage notify, path following, stuck detection jump repath, lost target hunts last known without firing. Commands pass tick-core sanitize, dead neutral, team updateMany sorted shared perception.
 
 Tests: node tests/bots.cjs, 20 checks. Example: examples/bots.html.
+
+## Lobby and transport
+
+Load lobby.js as a classic script, browser binding Engine1071Lobby, or require it in Node. Zero dependencies, deterministic from seed and tick, no random or wall clock. Host owns sockets; this owns lobby state and wire shape.
+
+12-player room codes with unambiguous alphabet, team auto-balance, spectator overflow, host migration human first, reconnect tokens with expiry, bots-only fill, ready and countdown gate, settings and kick host-only. Message framing with type allowlist and size cap, reliable channel with sequence, ack, dedupe and retransmit, unreliable latest-wins stale drop, loopback hub for tests, per-client session rate limit. Snapshot strips reconnect tokens.
+
+Tests: node tests/lobby.cjs, 17 checks. Example: examples/lobby.html. Not included: real socket server, accounts, ranked matchmaking, NAT or TURN, delta snapshots.

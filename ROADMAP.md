@@ -327,3 +327,17 @@ attribution, frags/deaths/assists, respawn/spawn selection, rounds/
 timer/win, kill-feed events, snapshot/restore), tests 16/16,
 `examples/match.html`, README/package `./match`.
 Order: controller polish → bots/nav → lobby/transport → gore → world last.
+
+# Roadmap update — controller, bots/nav, lobby/transport built
+Controller (0.13.0): pointer-lock look, rebindable actions, gamepad
+mapping and deadzone, double-tap dodge, weapon slots, recoil
+view-punch, snapshot/restore, tests 16/16, `examples/controller.html`.
+Bots/nav (0.14.0): nav grid rasterize, A-star no corner cutting, LOS
+smoothing, waypoint graph, bot brain skill tiers, perception, reaction,
+aim, burst, strafe, hunt, stuck recovery, snapshot/restore, tests
+20/20, `examples/bots.html`.
+Lobby/transport (0.15.0): 12-player room codes, host migration,
+ready/countdown, reconnect tokens, bots-only fill, reliable and
+unreliable framing with ack/retransmit/dedupe, loopback hub, session
+rate limit, tests 17/17, `examples/lobby.html`.
+Order: gore events, then world format last.

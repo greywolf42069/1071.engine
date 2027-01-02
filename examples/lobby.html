@@ -1,0 +1,47 @@
+<!doctype html><meta charset="utf-8"><title>1071.engine lobby/transport — bots only</title>
+<style>body{background:#111;color:#eee;font:14px monospace;margin:20px}button{font:inherit}
+#log{white-space:pre-wrap;border:1px solid #444;padding:10px;height:300px;overflow:auto}
+.team{display:inline-block;vertical-align:top;width:240px}</style>
+<h1>lobby / transport — bots only</h1>
+<p>12 bots join over loopback hub (2-tick latency), ready-up, countdown, live.
+No humans, no sockets, no assets. Host would swap loopback for WebSocket.</p>
+<button id="run">run bots-only room</button> <span id="code"></span>
+<div><div class="team"><h3>Team 0</h3><ul id="t0"></ul></div>
+<div class="team"><h3>Team 1</h3><ul id="t1"></ul></div></div>
+<div id="log"></div>
+<script src="../lobby.js"></script>
+<script>
+const L=Engine1071Lobby,logEl=document.getElementById('log');
+const log=s=>{logEl.textContent+=s+'\n';logEl.scrollTop=1e9;};
+document.getElementById('run').onclick=()=>{
+ logEl.textContent='';
+ const lobby=L.createLobby({seed:1071,countdownTicks:64,minPlayers:12});
+ const session=L.createSession(lobby);
+ document.getElementById('code').textContent='room '+lobby.code;
+ const hub=L.createLoopbackHub({latencyTicks:2});
+ hub.connect('server',f=>{
+   const r=session.handle(f.from,f,hub.now);
+   log('server <- '+f.from+' '+f.type+' ok='+r.ok+(r.error?' '+r.error:''));
+ });
+ const bots=[];
+ for(let i=1;i<=12;i++)bots.push(hub.connect('bot-'+i,()=>{}));
+ // Bots cannot use session join (bot flag is server-side fill); host fills
+ // roster, transport carries ready/chat/input proof traffic.
+ const fill=L.fillBots(lobby,12);log('filled '+fill.added.length+' bots, teams '+JSON.stringify(L.teamCounts(lobby)));
+ bots.forEach((b,i)=>L.endpointSend(b,'ready',{ready:true},{tick:0}));
+ let tick=0;
+ const iv=setInterval(()=>{
+   hub.pump(tick);
+   if(tick===5){const r=L.startCountdown(lobby,lobby.hostId,tick);log('countdown ok='+r.ok);}
+   L.update(lobby,tick).forEach(e=>log('event '+e.type+' @'+tick));
+   if(tick%16===0&&lobby.state==='live')
+     bots.forEach((b,i)=>L.endpointSend(b,'input',{seq:tick,moveZ:1},{tick,channel:'unreliable'}));
+   if(lobby.state==='live'&&tick>90){clearInterval(iv);
+     log('LIVE snapshot '+JSON.stringify(L.snapshot(lobby).teams)+' canStart='+L.canStart(lobby));
+     [0,1].forEach(t=>{document.getElementById('t'+t).innerHTML=
+       L.snapshot(lobby).players.filter(p=>p.team===t).map(p=>'<li>'+p.name+' ready='+p.ready+'</li>').join('');});
+   }
+   tick++;
+ },16);
+};
+</script>
