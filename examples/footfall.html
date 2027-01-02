@@ -1,0 +1,78 @@
+<!doctype html>
+<!-- 1071.engine footfall demo: WASD walk over material zones, click to
+     enable WebAudio synth steps. Wall occludes a wandering bot's steps
+     via visibility.occlusion. Proof harness only, not a game. -->
+<meta charset="utf-8"><title>1071.engine — footfall</title>
+<style>body{background:#111;color:#ddd;font:14px monospace}canvas{background:#1a1a22}</style>
+<canvas id="c" width="720" height="480"></canvas>
+<div id="hud">click canvas for audio · WASD move · Shift sprint · C crouch</div>
+<script src="../visibility.js"></script>
+<script src="../footfall.js"></script>
+<script>
+'use strict';
+const F = Engine1071Footfall, V = Engine1071Visibility;
+const ZONES = [
+  { id:'concrete', box:[-18,-1,-12,18,0,12], material:'concrete', color:'#3a3a44' },
+  { id:'carpet',   box:[-18,0,-12,-6,0.05,0], material:'carpet',   color:'#5a2a3a' },
+  { id:'wood',     box:[-6,0,-12,6,0.05,0],   material:'wood',     color:'#6a4a2a' },
+  { id:'metal',    box:[6,0,-12,18,0.05,0],   material:'metal',    color:'#4a5a6a' },
+  { id:'grass',    box:[-18,0,0,-6,0.05,12],  material:'grass',    color:'#2a5a2a' },
+  { id:'gravel',   box:[-6,0,0,6,0.05,12],    material:'gravel',   color:'#5a5a4a' },
+  { id:'water',    box:[6,0,0,18,0.05,12],    material:'water',    color:'#2a4a7a' }];
+const WALL = [[-1,0,-8,1,3,8]];
+const bank = F.createBank({ surfaces: ZONES });
+const me = { id:'me', x:0, z:6, yaw:0 }, bot = { id:'bot', x:-12, z:-6, t:0 };
+const keys = {}; let ac = null, lastCue = '—';
+addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+document.getElementById('c').onclick = () => { ac = ac || new AudioContext(); };
+function synth(cue, mix) {
+  if (!ac || !mix.audible) return;
+  const dur = 0.09, buf = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random()*2-1) * (1 - i/d.length);
+  const src = ac.createBufferSource(); src.buffer = buf;
+  src.playbackRate.value = cue.pitch;
+  const flt = ac.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = mix.lowpass;
+  const g = ac.createGain(); g.gain.value = Math.min(0.6, mix.gain);
+  const p = ac.createStereoPanner ? ac.createStereoPanner() : null;
+  src.connect(flt); flt.connect(g);
+  if (p) { p.pan.value = mix.pan; g.connect(p); p.connect(ac.destination); }
+  else g.connect(ac.destination);
+  src.start();
+}
+let prev = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+  const sprint = keys['shift'], crouch = keys['c'];
+  const speed = crouch ? 1.6 : sprint ? 6.5 : 4;
+  let mx = (keys['d']?1:0) - (keys['a']?1:0), mz = (keys['s']?1:0) - (keys['w']?1:0);
+  const m = Math.hypot(mx, mz) || 1; mx = mx/m*speed; mz = mz/m*speed;
+  if (!keys['w'] && !keys['a'] && !keys['s'] && !keys['d']) { mx = 0; mz = 0; }
+  me.x = Math.max(-17, Math.min(17, me.x + mx*dt));
+  me.z = Math.max(-11, Math.min(11, me.z + mz*dt));
+  bot.t += dt; bot.x = Math.sin(bot.t * 0.35) * 13; bot.z = -6 + Math.cos(bot.t * 0.5) * 3;
+  const cues = bank.update([
+    { id:'me', pos:{x:me.x,y:0,z:me.z}, vel:{x:mx,y:0,z:mz}, grounded:true, crouch, sprint },
+    { id:'bot', pos:{x:bot.x,y:0,z:bot.z}, vel:{x:Math.cos(bot.t*0.35)*4.5,y:0,z:0}, grounded:true }]);
+  const ear = { id:'me', pos:{x:me.x,y:1.62,z:me.z}, yaw:0 };
+  for (const cue of cues) {
+    const mix = F.cueForListener(cue, ear, WALL, V, { self:true });
+    synth(cue, mix);
+    lastCue = cue.entityId + ' ' + cue.type + ' ' + cue.material +
+      ' gain ' + mix.gain.toFixed(3) + ' pan ' + mix.pan.toFixed(2) +
+      ' occ ' + mix.occlusion.toFixed(2) + ' lp ' + mix.lowpass + 'Hz';
+  }
+  const ctx = document.getElementById('c').getContext('2d');
+  const sx = x => (x + 18) * 20, sz = z => (z + 12) * 20;
+  for (const z of ZONES) { ctx.fillStyle = z.color;
+    ctx.fillRect(sx(z.box[0]), sz(z.box[2]), (z.box[3]-z.box[0])*20, (z.box[5]-z.box[2])*20);
+    ctx.fillStyle = '#ccc'; ctx.fillText(z.material, sx(z.box[0])+6, sz(z.box[2])+16); }
+  ctx.fillStyle = '#888'; ctx.fillRect(sx(-1), sz(-8), 40, 320);
+  ctx.fillStyle = '#f44'; ctx.beginPath(); ctx.arc(sx(bot.x), sz(bot.z), 7, 0, 7); ctx.fill();
+  ctx.fillStyle = '#4f4'; ctx.beginPath(); ctx.arc(sx(me.x), sz(me.z), 7, 0, 7); ctx.fill();
+  document.getElementById('hud').textContent = lastCue;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>

@@ -2,9 +2,9 @@
 
 Browser game runtime extracted from [HEEL](https://heel-8711-hall.pluckyperch45.chatgpt.site), a psychological horror game made for the MDINU community.
 
-**0.9.0 · MIT · optional Three.js geometry helper**
+**0.10.0 · MIT · optional Three.js geometry helper**
 
-This SDK contains stereo positioning, input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. 0.8 added the multiplayer tick core, 0.9 adds deterministic visibility. Editor tools are future work.
+This SDK contains stereo positioning, input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. 0.8 added the multiplayer tick core, 0.9 added deterministic visibility, 0.10 adds footfall surface audio. Editor tools are future work.
 
 ## Run it
 
@@ -18,6 +18,7 @@ node tests/cue-bank.cjs
 node tests/tick.cjs
 node examples/proof-harness.cjs
 node tests/visibility.cjs
+node tests/footfall.cjs
 ```
 
 ## Integrate
@@ -142,3 +143,13 @@ rayBox and rayCapsule return hit distance in world units, point, normal, and zon
 This is the shared truth layer for hit registration, lag compensation validation, bot perception, and anti wallhack server culling: the server only sends what visibleSet says a client can see.
 
 Tests: node tests/visibility.cjs, 17 checks including 5000 mixed casts identical across runs and a performance floor of 20000 casts against a 12 entity scene under 2 seconds. Example: examples/visibility.html.
+
+## Footfall audio
+
+Load footfall.js as a classic script, browser binding Engine1071Footfall, or require it in Node. Zero dependencies, deterministic, surfaces are AABB tops with material ids matching tick core obstacles.
+
+surfaceAt picks the highest surface under the feet within drop tolerance, so stairs and platforms resolve cleanly and airborne entities emit nothing. Materials carry gain and pitch character, concrete loud, carpet quiet, custom registries merge over defaults. Stride tracking emits step cues as entities move, feet alternating, sprint fewer and louder, crouch more and quieter, idle silent, jump and land cues included, teleport produces no step burst. Cues are JSON safe plain objects the host plays through the cue bank or positional sound.
+
+cueForListener applies distance attenuation, radius cutoff, stereo pan, and self silence. With visibility loaded, occlusion through walls muffles gain and lowpass, so a player behind a corner sounds buried, not just quieter. audibleSet filters per listener interest, the server only sends footstep cues a client can actually hear.
+
+Tests: node tests/footfall.cjs, 13 checks including determinism, material change mid walk, occlusion integration. Example: examples/footfall.html.
