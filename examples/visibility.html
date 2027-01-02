@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<!-- 1071.engine 0.8 visibility proof harness (SDK demo, not a game).
+     Top-down: viewer at centre, mouse aims, WASD moves. Entities turn
+     green when visibleSet includes them; lines show line-of-sight.
+     Open locally after cloning; no server or assets needed. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>1071.engine — visibility harness</title>
+<style>
+  body { background: #111; color: #ddd; font: 14px monospace; margin: 16px; }
+  canvas { background: #1a1a22; display: block; }
+</style>
+</head>
+<body>
+<p>1071.engine visibility harness — mouse aim, WASD move.
+   Visible: <span id="count">0</span>/12 · casts/s: <span id="qps">…</span></p>
+<canvas id="cv" width="720" height="720"></canvas>
+<script src="../visibility.js"></script>
+<script>
+'use strict';
+var V = window.Engine1071Visibility;
+var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+var SCALE = 18, CX = cv.width / 2, CY = cv.height / 2;
+
+// Greybox: perimeter rooms / pillars, [minX,minY,minZ,maxX,maxY,maxZ].
+var boxes = [
+  [-8, 0, -10, -2, 3, -9], [2, 0, -10, 8, 3, -9],       // wall with gap
+  [-8, 0, 4, -3, 3, 5], [3, 0, 4, 8, 3, 5],
+  [-1, 0, -4, 1, 3, -3],                                  // centre pillar
+  [-12, 0, -2, -11, 3, 6], [11, 0, -6, 12, 3, 2],
+  [-5, 0, -16, 5, 1.2, -15]                               // low cover
+];
+var entities = [];
+for (var i = 0; i < 12; i++) {
+  var a = (i / 12) * Math.PI * 2;
+  entities.push({ id: 'e' + i, radius: 0.35, height: 1.8, alive: true,
+    pos: { x: Math.cos(a) * (7 + (i % 3) * 3), y: 0,
+           z: Math.sin(a) * (7 + (i % 3) * 3) } });
+}
+var viewer = { id: 'me', pos: { x: 0, y: 0, z: 2 }, yaw: 0, fovDeg: 100 };
+var keys = {}, mouse = { x: CX, y: 0 };
+addEventListener('keydown', function (e) { keys[e.key.toLowerCase()] = true; });
+addEventListener('keyup', function (e) { keys[e.key.toLowerCase()] = false; });
+cv.addEventListener('mousemove', function (e) {
+  var r = cv.getBoundingClientRect();
+  mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top;
+});
+function sx(x) { return CX + x * SCALE; }
+function sz(z) { return CY + z * SCALE; }
+
+// Benchmark: 20000 casts against the full scene, reported once.
+(function bench() {
+  var scene = { boxes: boxes, capsules: entities };
+  var eye = { x: 0, y: 1.62, z: 2 }, hits = 0, t0 = performance.now();
+  for (var i = 0; i < 20000; i++) {
+    if (V.cast(eye, V.dirFromYawPitch((i % 628) / 100 - 3.14, 0), scene)) hits++;
+  }
+  var ms = performance.now() - t0;
+  document.getElementById('qps').textContent =
+    Math.round(20000 / (ms / 1000)).toLocaleString() + ' (' + hits + ' hits)';
+})();
+
+var last = performance.now();
+function frame(now) {
+  var dt = Math.min((now - last) / 1000, 0.05); last = now;
+  var speed = 6;
+  if (keys.w) viewer.pos.z -= speed * dt;
+  if (keys.s) viewer.pos.z += speed * dt;
+  if (keys.a) viewer.pos.x -= speed * dt;
+  if (keys.d) viewer.pos.x += speed * dt;
+  // Mouse bearing in tick-core yaw convention (0 = -Z / screen up).
+  var dx = (mouse.x - CX) / SCALE - viewer.pos.x;
+  var dz = (mouse.y - CY) / SCALE - viewer.pos.z;
+  viewer.yaw = Math.atan2(-dx, -dz);
+
+  var visible = V.visibleSet(viewer, entities, boxes, { maxDist: 40 });
+  document.getElementById('count').textContent = visible.length;
+
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  // FOV cone
+  ctx.fillStyle = 'rgba(120,120,255,0.08)';
+  ctx.beginPath(); ctx.moveTo(sx(viewer.pos.x), sz(viewer.pos.z));
+  for (var s = -50; s <= 50; s += 5) {
+    var d = V.dirFromYawPitch(viewer.yaw + s * Math.PI / 180, 0);
+    ctx.lineTo(sx(viewer.pos.x + d.x * 40), sz(viewer.pos.z + d.z * 40));
+  }
+  ctx.closePath(); ctx.fill();
+  // Boxes
+  ctx.fillStyle = '#555';
+  boxes.forEach(function (b) {
+    ctx.fillRect(sx(b[0]), sz(b[2]), (b[3] - b[0]) * SCALE, (b[5] - b[2]) * SCALE);
+  });
+  // Entities + LOS lines
+  var eye = { x: viewer.pos.x, y: 1.62, z: viewer.pos.z };
+  entities.forEach(function (e) {
+    var seen = visible.indexOf(e.id) >= 0;
+    if (seen) {
+      ctx.strokeStyle = 'rgba(80,255,120,0.5)';
+      ctx.beginPath(); ctx.moveTo(sx(eye.x), sz(eye.z));
+      ctx.lineTo(sx(e.pos.x), sz(e.pos.z)); ctx.stroke();
+    }
+    ctx.fillStyle = seen ? '#4f6' : '#833';
+    ctx.beginPath();
+    ctx.arc(sx(e.pos.x), sz(e.pos.z), e.radius * SCALE, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ccc'; ctx.fillText(e.id, sx(e.pos.x) + 8, sz(e.pos.z));
+  });
+  // Viewer
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(sx(viewer.pos.x), sz(viewer.pos.z), 0.35 * SCALE, 0, Math.PI * 2);
+  ctx.fill();
+  var aim = V.dirFromYawPitch(viewer.yaw, 0);
+  ctx.strokeStyle = '#fff'; ctx.beginPath();
+  ctx.moveTo(sx(viewer.pos.x), sz(viewer.pos.z));
+  ctx.lineTo(sx(viewer.pos.x + aim.x * 2), sz(viewer.pos.z + aim.z * 2));
+  ctx.stroke();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

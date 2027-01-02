@@ -2,9 +2,9 @@
 
 Browser game runtime extracted from [HEEL](https://heel-8711-hall.pluckyperch45.chatgpt.site), a psychological horror game made for the MDINU community.
 
-**0.8.0 · MIT · optional Three.js geometry helper**
+**0.9.0 · MIT · optional Three.js geometry helper**
 
-This SDK contains stereo positioning, input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. 0.8 adds the multiplayer tick core. Editor tools are future work.
+This SDK contains stereo positioning, input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. 0.8 added the multiplayer tick core, 0.9 adds deterministic visibility. Editor tools are future work.
 
 ## Run it
 
@@ -17,6 +17,7 @@ node tests/core.cjs
 node tests/cue-bank.cjs
 node tests/tick.cjs
 node examples/proof-harness.cjs
+node tests/visibility.cjs
 ```
 
 ## Integrate
@@ -131,3 +132,13 @@ Fixed tick simulation at 32, 64, or 128 tick, deterministic from seed, no wall c
 Proof harness, not a game: node examples/proof-harness.cjs runs 12 scripted clients at 64 tick for 10 seconds over loopback latency. Observed: tick 640, state hash 9f53fe8a, 7668 inputs accepted, 0 dropped, 251 shots, 34 kills, prediction error averaging 0.1022 m. examples/greybox-harness.html shows predicted local player and interpolated bots on canvas.
 
 Not in this slice: transport, lobby and matchmaking, delta snapshots, projectiles, gore replication, HUD and menus. The input and snapshot shapes are the frozen contracts those build on.
+
+## Visibility
+
+Load visibility.js as a classic script, browser binding Engine1071Visibility, or require it in Node. Zero dependencies, deterministic, same AABB obstacle and capsule entity shapes as tick core.
+
+rayBox and rayCapsule return hit distance in world units, point, normal, and zone for capsules, head, torso, limb matching tick core damage zones. cast finds the nearest hit across boxes and capsules with deterministic tie breaking, box before capsule then id, so server and client agree on what occludes what. lineOfSight answers clear or blocked with endpoint epsilon. visibleSet returns sorted visible entity ids honoring occlusion, field of view cone, max distance, dead and self exclusion, with head sampling over low cover. occlusion measures how buried a point is behind geometry. dirFromYawPitch matches the tick core fire convention.
+
+This is the shared truth layer for hit registration, lag compensation validation, bot perception, and anti wallhack server culling: the server only sends what visibleSet says a client can see.
+
+Tests: node tests/visibility.cjs, 17 checks including 5000 mixed casts identical across runs and a performance floor of 20000 casts against a 12 entity scene under 2 seconds. Example: examples/visibility.html.
