@@ -1,0 +1,18 @@
+'use strict';
+const assert=require('assert');let n=0;const ok=(c,m)=>{assert(c,m);n++;console.log('ok',m)};
+const E=require('../index.js');
+ok(E.version==='0.18.0','unified version');
+for(const k of ['tick','visibility','footfall','weapons','match','controller','bots','lobby','gore','world']) ok(E[k]&&(E[k].version||E[k].VERSION),'module '+k);
+const map=E.world.greyboxArena(),c=E.world.compileMap(map);
+ok(E.world.validateMap(map).errors.length===0,'greybox validates');
+const w=E.tick.createWorld({tickRate:64,seed:1071,bounds:c.tick.bounds,obstacles:c.tick.obstacles});
+E.tick.spawn(w,{id:'a',x:0,y:1,z:0});E.tick.spawn(w,{id:'b',x:0,y:1,z:-6});
+for(let t=0;t<64;t++)E.tick.stepWorld(w,{a:E.tick.sanitizeInput({seq:t,tick:t,moveX:0,moveZ:1,yaw:0,pitch:0,buttons:{}})});
+ok(typeof E.tick.hashState(w)==='string','tick stepped+hash');
+ok(typeof E.visibility.lineOfSight([0,1,0],[0,1,-6],c.tick.obstacles)==='boolean','visibility LOS');
+const lo=E.weapons.createLoadout({entityId:'a',weapons:['pistol']});ok(lo,'weapons loadout');
+const m=E.match.createMatch({mode:'ffa'});E.match.join(m,{id:'a'});ok(E.match.standings(m).length===1,'match join/standings');
+const nav=E.bots.buildNavGrid(c.nav);ok(nav,'bots nav');
+const lob=E.lobby.createLobby({seed:1071});ok(E.lobby.validateRoomCode(lob.code),'lobby room code');
+const g=E.gore.createGore({intensity:'reduced'});ok(g,'gore init');
+console.log(`integration: ${n}/${n} PASS`);

@@ -1,0 +1,18 @@
+<!doctype html><meta charset=utf-8><title>1071.engine greybox proof</title>
+<style>body{font-family:system-ui;background:#111;color:#eee;padding:1rem}canvas{background:#1a1a22}</style>
+<h1>Greybox proof — all modules wired</h1><canvas id=c width=640 height=400></canvas><pre id=o></pre>
+<script src="../tick-core.js"></script><script src="../visibility.js"></script><script src="../footfall.js"></script><script src="../weapons.js"></script><script src="../match.js"></script><script src="../controller.js"></script><script src="../bots.js"></script><script src="../lobby.js"></script><script src="../gore.js"></script><script src="../world.js"></script><script src="../index.js"></script>
+<script>
+var E=window.Engine1071, out=[];
+var map=E.world.greyboxArena(), compiled=E.world.compileMap(map);
+out.push('world hash '+E.world.hashMap(map)+' obstacles '+compiled.tick.obstacles.length);
+var w=E.tick.createWorld({tickRate:64,seed:1071,bounds:compiled.tick.bounds,obstacles:compiled.tick.obstacles});
+E.tick.spawn(w,{id:'a',x:0,y:1,z:0}); E.tick.spawn(w,{id:'b',x:0,y:1,z:-6});
+for(var t=0;t<64;t++) E.tick.stepWorld(w,{a:E.tick.sanitizeInput({seq:t,tick:t,moveX:0,moveZ:1,yaw:0,pitch:0,buttons:{}})});
+out.push('tick hash '+E.tick.hashState(w));
+out.push('los '+E.visibility.lineOfSight([0,1,0],[0,1,-6],compiled.tick.obstacles));
+out.push('modules '+Object.keys(E).join(','));
+document.getElementById('o').textContent=out.join('\n');
+var x=document.getElementById('c').getContext('2d');x.fillStyle='#c9a7ff';
+compiled.tick.obstacles.forEach(function(b){x.fillRect(320+b[0]*8,200+b[2]*8,Math.max(2,(b[3]-b[0])*8),Math.max(2,(b[5]-b[2])*8));});
+</script>

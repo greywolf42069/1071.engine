@@ -2,9 +2,9 @@
 
 Browser game runtime extracted from [HEEL](https://heel-8711-hall.pluckyperch45.chatgpt.site), a psychological horror game made for the MDINU community.
 
-**0.17.0 · MIT · optional Three.js geometry helper**
+**0.18.0 · MIT · optional Three.js geometry helper**
 
-This SDK contains stereo positioning, input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. 0.8 added the multiplayer tick core, 0.9 added deterministic visibility, 0.10 added footfall surface audio, 0.11 added weapons, 0.12 added match state and ROADMAP.md, 0.13 added controller input, 0.14 added bots and navigation, 0.15 added lobby and transport framing, 0.16 added event-replicated gore, 0.17 adds the world format. Editor tools are future work.
+This SDK contains stereo positioning, input mixing, planar collision, the simulation stepper, resolution policy and performance probe used by HEEL. The renderer, character rigs, audio, story and assets still live in the game. 0.8 added the multiplayer tick core, 0.9 added deterministic visibility, 0.10 added footfall surface audio, 0.11 added weapons, 0.12 added match state and ROADMAP.md, 0.13 added controller input, 0.14 added bots and navigation, 0.15 added lobby and transport framing, 0.16 added event-replicated gore, 0.17 added the world format, 0.18 adds integration packaging. Editor tools are future work.
 
 ## Run it
 
@@ -26,6 +26,7 @@ node tests/bots.cjs
 node tests/lobby.cjs
 node tests/gore.cjs
 node tests/world.cjs
+node tests/integration.cjs
 ```
 
 ## Integrate
@@ -218,3 +219,7 @@ Load world.js as a classic script, browser binding Engine1071World, or require i
 Brushes are AABBs with material, solid, visible and tags. Spawns carry position, yaw and team, minus one meaning any team. Pickups cover health, armor, ammo, weapon, powerup and key with amount and respawn. Triggers cover zone, damage, heal, teleport, objective, kill and sound. normalizeMap and validateMap never throw: closest valid map plus errors and warnings for duplicate ids, degenerate boxes, caps and bad kinds. Canonical serialize and parse roundtrip byte-identical, bad JSON returns ok false. hashMap is FNV-1a over canonical JSON, order-independent and content-sensitive. Editor-lite builder add and remove by id runs the same normalization as file load. compileMap feeds tick-core, visibility, footfall, match and bots directly, integration tested. Non-solid brushes stay in the map, excluded from compile. greyboxArena is the shared proof arena, not a shipped level.
 
 Tests: node tests/world.cjs, 20 checks. Example: examples/world.html.
+
+## Integration packaging
+
+Unified entry index.js: require the package root in Node for tick, visibility, footfall, weapons, match, controller, bots, lobby, gore and world under one object with version 0.18.0, or load the module classic scripts in a browser then index.js for the Engine1071 binding. Per-module subpath exports and TypeScript declarations sit beside each root module. package.json test runs the full suite, proof runs the tick proof harness. CI definition in docs/ci.yml.example runs both on Node 18, 20 and 22 once moved to .github/workflows with workflow-scoped credentials. Examples hub: examples/index.html. All-module greybox proof: examples/greybox-proof.html, headless twin tests/integration.cjs, 19 checks. Changelog: CHANGELOG.md. No hosting or publish in this slice, those remain owner gates.

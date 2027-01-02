@@ -1,0 +1,72 @@
+{
+  "name": "1071.engine",
+  "version": "0.18.0",
+  "license": "MIT",
+  "description": "Browser game runtime SDK: fixed-tick deterministic simulation, server authority, prediction, interpolation, lag compensation, visibility, footfall, weapons, match, controller, bots/nav, lobby/transport, gore, world format. Transport-agnostic.",
+  "engines": {
+    "node": ">=18"
+  },
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./tick": {
+      "types": "./tick-core.d.ts",
+      "default": "./tick-core.js"
+    },
+    "./visibility": {
+      "types": "./visibility.d.ts",
+      "default": "./visibility.js"
+    },
+    "./footfall": {
+      "types": "./footfall.d.ts",
+      "default": "./footfall.js"
+    },
+    "./weapons": {
+      "types": "./weapons.d.ts",
+      "default": "./weapons.js"
+    },
+    "./match": {
+      "types": "./match.d.ts",
+      "default": "./match.js"
+    },
+    "./controller": {
+      "types": "./controller.d.ts",
+      "default": "./controller.js"
+    },
+    "./bots": {
+      "types": "./bots.d.ts",
+      "default": "./bots.js"
+    },
+    "./lobby": {
+      "types": "./lobby.d.ts",
+      "default": "./lobby.js"
+    },
+    "./gore": {
+      "types": "./gore.d.ts",
+      "default": "./gore.js"
+    },
+    "./world": {
+      "types": "./world.d.ts",
+      "default": "./world.js"
+    }
+  },
+  "scripts": {
+    "proof": "node examples/proof-harness.cjs",
+    "test": "node tests/core.cjs && node tests/cue-bank.cjs && node tests/tick.cjs && node tests/visibility.cjs && node tests/footfall.cjs && node tests/weapons.cjs && node tests/match.cjs && node tests/controller.cjs && node tests/bots.cjs && node tests/lobby.cjs && node tests/gore.cjs && node tests/world.cjs && node tests/integration.cjs",
+    "check:no-excluded": "! grep -ri 'di[n]u' package.json index.js examples/index.html CHANGELOG.md"
+  },
+  "files": [
+    "*.js",
+    "*.d.ts",
+    "examples",
+    "tests",
+    "README.md",
+    "ROADMAP.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ]
+}

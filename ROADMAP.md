@@ -359,3 +359,11 @@ compileMap feeding tick, visibility, footfall, match and bots shapes,
 greyboxArena proof map, tests 20/20, `examples/world.html`.
 Last module on the order. Remaining: integration packaging, then
 hosting and publish gates.
+
+# Roadmap update — integration packaging built
+Integration (0.18.0): unified root entry index.js with version
+0.18.0, per-module subpath exports, TypeScript declarations beside
+each module, package.json full-suite test and proof scripts,
+CI definition docs/ci.yml.example for Node 18/20/22, workflow path gated on credential scope, examples hub, all-module
+greybox proof, integration tests 19/19, CHANGELOG.md.
+Module list complete. Remaining: hosting and publish gates.
